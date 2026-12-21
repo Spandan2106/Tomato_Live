@@ -1,171 +1,72 @@
-# Tomato Live — Database Schema Design
+# Tomato Live — PostgreSQL Database Schema
 
-**Document status:** Initial logical design; not yet a migration  
-**Database:** PostgreSQL
+**Document status:** Phase 1 implemented  
+**Database:** PostgreSQL  
+**Migration:** [`backend/database/migrations/001_initial_schema.sql`](../backend/database/migrations/001_initial_schema.sql)
 
 ## 1. Design principles
 
-- PostgreSQL is the source of truth for orders, riders and assignments.
-- Use foreign keys for relational integrity.
-- Store timestamps in UTC (`TIMESTAMPTZ`).
-- Use transactions for assignment and capacity changes.
-- Store money as integer minor units if pricing is later introduced; pricing is not part of the current core scope.
-- Keep current operational state separate from historical events where useful.
-- Add indexes based on actual query patterns and verify them with query plans.
+- PostgreSQL is the source of truth for users, riders, orders, assignments and durable dispatch state.
+- All timestamps use `TIMESTAMPTZ` and default to the PostgreSQL server clock.
+- UUIDs are generated with PostgreSQL's `pgcrypto` extension.
+- Capacity is represented as a positive abstract numeric unit. `orders.required_capacity` is the authoritative amount reserved for an assignment; order items can describe how that amount was derived.
+- Redis may later cache rider locations and candidate sets, but assignment eligibility is revalidated in PostgreSQL.
+- BullMQ may later use `dispatch_attempts` for durable job/attempt context; queue state is not treated as the source of truth.
 
-## 2. Proposed entities
+## 2. Tables and relationships
 
-### 2.1 `users`
+### `users`
 
-Represents customer and rider account identities.
+Stores customer and rider identities. `role` is constrained to `CUSTOMER` or `RIDER`; email uniqueness is case-insensitive through `users_email_lower_uidx`. A user can place many orders. Rider-specific operational data lives in the one-to-one `riders` table.
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| name | VARCHAR | Display name |
-| email | VARCHAR | Unique; nullable only if another login identifier is used |
-| role | VARCHAR / enum | CUSTOMER or RIDER |
-| is_active | BOOLEAN | Account status |
-| created_at | TIMESTAMPTZ | Creation time |
-| updated_at | TIMESTAMPTZ | Last update |
+### `riders`
 
-Authentication fields and password storage strategy will be finalized separately. Never store plaintext passwords.
+Uses the user's UUID as both primary key and foreign key. It stores availability, maximum capacity, committed current load, and the latest durable location snapshot. `current_load` must never be negative or exceed `max_capacity`. The latest snapshot gives the system a recovery source if Redis is unavailable or restarted.
 
-### 2.2 `riders`
+### `orders`
 
-Rider-specific operational information.
+Belongs to one customer and stores destination coordinates, required capacity, and lifecycle status. The supported statuses are `CREATED`, `READY_FOR_DISPATCH`, `ASSIGNED`, `PICKED_UP`, `DELIVERED`, and `CANCELLED`.
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key; references users |
-| availability_status | VARCHAR / enum | AVAILABLE, BUSY, OFFLINE |
-| max_capacity | INTEGER / NUMERIC | Maximum supported load; unit must be defined |
-| current_load | INTEGER / NUMERIC | Current committed load in the same unit |
-| last_location_at | TIMESTAMPTZ | Freshness reference |
-| created_at | TIMESTAMPTZ | Creation time |
-| updated_at | TIMESTAMPTZ | Last update |
+### `order_items`
 
-Capacity must be checked and updated atomically during assignment. Do not rely only on a Redis value for capacity.
+Stores the order's item/load breakdown. It is intentionally separate from the assignment quantity so the dispatch transaction has one stable value (`orders.required_capacity`) to reserve.
 
-### 2.3 `orders`
+### `assignments`
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| customer_id | UUID | Foreign key to users |
-| status | VARCHAR / enum | CREATED, READY_FOR_DISPATCH, ASSIGNED, PICKED_UP, DELIVERED, CANCELLED, etc. |
-| delivery_latitude | NUMERIC | Destination coordinate |
-| delivery_longitude | NUMERIC | Destination coordinate |
-| required_capacity | INTEGER / NUMERIC | Load required by this order |
-| created_at | TIMESTAMPTZ | Creation time |
-| updated_at | TIMESTAMPTZ | Last update |
+Stores current and historical rider/order relationships. An order may have historical records, but the partial unique index `assignments_one_active_order_uidx` permits only one row with `status = 'ACTIVE'` for an order. `assigned_capacity` is a snapshot of the amount added to the rider's load.
 
-The exact order lifecycle should be finalized against the assignment specification.
+### `rider_locations`
 
-### 2.4 `order_items`
+Stores durable location history with both rider-reported time and server receive time. Redis can later be used for fast GEO lookup while this table remains the durable fallback/history.
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| order_id | UUID | Foreign key to orders |
-| name | VARCHAR | Item name |
-| quantity | INTEGER | Positive quantity |
-| capacity_units | NUMERIC | Item's contribution to order load, if needed |
+### `dispatch_attempts`
 
-If the assignment only needs an order-level load, this table can be simplified. Do not invent a complex product catalogue without a requirement.
+Records dispatch job attempts and outcomes (`STARTED`, `ASSIGNED`, `NO_RIDER`, or `FAILED`). `(job_id, attempt_number)` is unique, which supports idempotent retry bookkeeping for future BullMQ workers.
 
-### 2.5 `assignments`
+## 3. Important constraints and indexes
 
-Stores assignment history and the current rider-order relationship.
+- Primary and foreign keys protect all entity relationships. Customer/order and rider/assignment deletes are restricted; order items and rider location history cascade with their parent.
+- `CHECK` constraints validate names, roles, statuses, positive capacity/quantities, coordinate ranges, load bounds, and active/completed timestamp consistency.
+- `users_email_lower_uidx` enforces case-insensitive email uniqueness.
+- `orders_dispatch_queue_idx` accelerates lookup of ready-to-dispatch orders.
+- `riders_availability_idx` supports filtering available riders by operational load fields; `riders_last_location_idx` supports freshness checks.
+- `assignments_one_active_order_uidx` is the database-level duplicate-assignment guard.
+- `assignments_rider_status_idx` supports active-work and capacity queries by rider.
+- Rider location and dispatch attempt indexes support latest-location and recovery queries.
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| order_id | UUID | Foreign key to orders |
-| rider_id | UUID | Foreign key to riders |
-| status | VARCHAR / enum | ACTIVE, COMPLETED, CANCELLED, REASSIGNED |
-| assigned_at | TIMESTAMPTZ | Assignment time |
-| ended_at | TIMESTAMPTZ | Nullable |
-| created_at | TIMESTAMPTZ | Record creation time |
+## 4. Safe assignment transaction
 
-**Critical invariant:** At most one active assignment may exist for an order. Implement this with a PostgreSQL partial unique index (or an equivalent safe design) and transactional application logic.
+Phase 1 does not implement dispatch. Future dispatch code must use one PostgreSQL transaction and a consistent lock order:
 
-### 2.6 `rider_locations`
+1. Lock the order with `SELECT ... FOR UPDATE` and confirm it is `READY_FOR_DISPATCH`.
+2. Lock the candidate rider with `SELECT ... FOR UPDATE` and re-check active user status, availability, location freshness and capacity.
+3. Insert the `ACTIVE` assignment.
+4. Increment `riders.current_load` and update availability if the rider becomes full.
+5. Update the order to `ASSIGNED`.
+6. Commit all changes together; roll back on any failure.
 
-Optional durable location history.
+The unique partial index remains the final database guard if two workers race. A retry must re-read durable assignment state rather than assuming that a prior job failed.
 
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| rider_id | UUID | Foreign key to riders |
-| latitude | NUMERIC | Valid latitude |
-| longitude | NUMERIC | Valid longitude |
-| recorded_at | TIMESTAMPTZ | Time reported by rider |
-| received_at | TIMESTAMPTZ | Server receive time |
+## 5. Deliberate Phase 1 boundaries
 
-Redis can hold the latest location for fast GEO lookup. Decide retention and write frequency before persisting every location update to PostgreSQL.
-
-### 2.7 `dispatch_attempts`
-
-Durable record of dispatch attempts and outcomes.
-
-| Column | Suggested type | Notes |
-|---|---|---|
-| id | UUID | Primary key |
-| order_id | UUID | Foreign key to orders |
-| job_id | VARCHAR | BullMQ job identifier |
-| attempt_number | INTEGER | Attempt count |
-| status | VARCHAR / enum | STARTED, ASSIGNED, NO_RIDER, FAILED |
-| reason | TEXT | Optional diagnostic reason |
-| created_at | TIMESTAMPTZ | Attempt start |
-| completed_at | TIMESTAMPTZ | Nullable |
-
-This table is an application-level audit/recovery record; BullMQ itself maintains queue job state in Redis.
-
-## 3. Relationships
-
-- One user with the customer role can create many orders.
-- One user with the rider role has one rider profile.
-- One order can contain many order items.
-- One order can have multiple historical assignment records, but at most one active assignment.
-- One rider can have many historical assignments.
-- One rider can have many location records.
-- One order can have many dispatch attempts.
-
-## 4. Important constraints and indexes
-
-Initial candidates (final SQL will be written after the model is agreed):
-
-- Unique index on normalized user email, if email is the unique login identifier.
-- Foreign keys from orders to customers, assignments to orders/riders, and location records to riders.
-- Check constraints for valid latitude/longitude ranges.
-- Check constraints ensuring positive quantities and non-negative capacity/load.
-- Check that `current_load <= max_capacity`.
-- Partial unique index on `assignments(order_id)` where status is `ACTIVE`.
-- Index on orders by status and creation time for dispatchable-order lookup.
-- Index on assignments by rider and status.
-- Index on rider location history by rider and recorded time if history is retained.
-
-## 5. Assignment transaction (conceptual)
-
-The implementation should perform the following atomically:
-
-1. Lock the order row and confirm it is dispatchable and has no active assignment.
-2. Lock the candidate rider row and re-check active/available status.
-3. Verify `current_load + order.required_capacity <= max_capacity`.
-4. Insert the active assignment.
-5. Update rider load/availability and order status consistently.
-6. Commit.
-
-If any check fails, roll back and try another candidate where appropriate. The exact transaction and locking strategy must be tested under concurrent workers.
-
-## 6. Open design questions
-
-- What is the unit of rider capacity (number of parcels, weight, volume, or a defined abstract unit)?
-- Can a rider carry multiple orders simultaneously?
-- When is capacity released?
-- Can an assignment be cancelled or reassigned, and what audit history is required?
-- How long should rider location history be retained?
-- Should dispatch attempts be stored in this table or in a more general order event log?
-
-These questions must be resolved before writing the final migration.
+There is no dispatch algorithm, Redis integration, BullMQ worker, API implementation, event log, or status-transition service in this phase. Those layers must use this schema rather than bypassing PostgreSQL.
