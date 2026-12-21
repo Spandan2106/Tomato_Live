@@ -10,6 +10,8 @@
 - Use ISO 8601 UTC timestamps.
 - Use UUIDs for resource identifiers.
 - Validate all inputs.
+- Return appropriate HTTP status codes.
+- Do not expose stack traces or internal database errors.
 - Protected endpoints require authentication and resource-level authorization. The exact authentication mechanism is still to be selected.
 
 Suggested error shape:
