@@ -10,4 +10,5 @@
 - Use ISO 8601 UTC timestamps.
 - Use UUIDs for resource identifiers.
 - Validate all inputs.
+    "message": "The request is invalid",
 - Idempotency-key policy for order creation and dispatch requests.
