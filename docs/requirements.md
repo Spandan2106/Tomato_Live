@@ -1,0 +1,116 @@
+# Tomato Live — Requirements
+
+**Document status:** Initial draft  
+**Project type:** Backend engineering assignment  
+**Deployment context:** One city  
+**Scale stated in problem:** 50,000 orders per day
+
+## 1. Problem statement
+
+Tomato Live is an order dispatch and live-tracking backend. When an order is ready for dispatch, the system must assign a nearby eligible rider within seconds. An order must never be assigned to two riders, a rider must not exceed their carrying capacity, and customers must be able to see the rider's movement and an ETA.
+
+A frontend is optional in the assignment; the API and backend behaviour are the primary deliverables.
+
+## 2. Goals
+
+- Accept and manage customer orders.
+- Identify nearby riders who are eligible for an order.
+- Assign each order safely to one rider.
+- Enforce rider carrying capacity.
+- Receive and store rider location updates.
+- Provide live order/rider tracking to customers.
+- Calculate and refresh an ETA.
+- Recover safely from transient dispatch and infrastructure failures.
+
+## 3. Functional requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-01 | The system shall allow a customer to create an order. | Must |
+| FR-02 | The system shall store the order and its item/load information. | Must |
+| FR-03 | The system shall identify nearby riders using their latest known location. | Must |
+| FR-04 | The system shall consider only riders who are available and eligible. | Must |
+| FR-05 | The system shall enforce each rider's carrying capacity. | Must |
+| FR-06 | The system shall assign an order to no more than one rider. | Must |
+| FR-07 | The system shall prevent a rider from accepting work beyond their capacity. | Must |
+| FR-08 | The system shall expose order status to an authorized customer. | Must |
+| FR-09 | The system shall accept rider location updates. | Must |
+| FR-10 | The system shall provide live tracking updates to the customer. | Must |
+| FR-11 | The system shall provide an ETA and update it when relevant location data changes. | Must |
+| FR-12 | The system shall handle the case where no eligible rider is found. | Must |
+| FR-13 | The system shall retry or recover from transient dispatch processing failures without creating duplicate assignments. | Must |
+| FR-14 | The system shall record important order and assignment state transitions. | Should |
+
+## 4. Business rules
+
+1. An order can have at most one current active rider assignment.
+2. A rider can receive an assignment only if the rider is active, available and has sufficient remaining capacity.
+3. The assignment decision must be committed in PostgreSQL using a transaction and concurrency-safe locking/constraints.
+4. Redis may be used to find nearby rider candidates quickly, but candidate results must be revalidated against authoritative PostgreSQL state before assignment.
+5. A job may be delivered more than once. Dispatch processing must therefore be idempotent.
+6. A failed or delayed background job must not cause an order to be silently lost. The system needs retry and recovery handling.
+7. Location data may be stale. The backend must apply a freshness rule before treating a rider as a nearby candidate.
+8. A customer may track only an order they are authorized to access.
+9. A rider may update only their own location and permitted order state.
+10. An order with no eligible rider remains unassigned and can be retried or surfaced for operational handling.
+
+## 5. Non-functional requirements
+
+| ID | Requirement |
+|---|---|
+| NFR-01 | Dispatch should normally complete within seconds under expected operating conditions. |
+| NFR-02 | The system must preserve assignment correctness under concurrent requests and workers. |
+| NFR-03 | The system must support the stated workload of 50,000 orders per day. |
+| NFR-04 | API inputs must be validated and errors returned consistently. |
+| NFR-05 | Secrets and credentials must be supplied through environment configuration, not committed to Git. |
+| NFR-06 | The system should expose health and readiness information for deployment monitoring. |
+| NFR-07 | Important failures must be logged with enough context to diagnose them. |
+| NFR-08 | The tracking API should support long-lived client connections and client reconnection. |
+
+## 6. Initial assumptions requiring validation
+
+These are implementation assumptions, not facts explicitly guaranteed by the problem statement.
+
+- Each order has a measurable load or capacity requirement.
+- Each rider has a maximum carrying capacity and a current assigned load.
+- Rider availability and latest location are updated by the rider application or a trusted simulator.
+- Distance is initially calculated from coordinates; road-network routing may be added if an ETA provider is available.
+- The exact definition of “nearest” (straight-line distance versus road travel time) must be confirmed. The initial design uses Redis GEO to shortlist candidates and a documented distance calculation to rank them.
+- Authentication method and exact user roles need to be finalized before protected APIs are implemented.
+
+## 7. Edge cases to test
+
+- No rider is available.
+- Nearby riders have stale location updates.
+- The nearest rider does not have enough remaining capacity.
+- Two orders attempt to reserve the same rider concurrently.
+- Two workers process the same dispatch job.
+- A dispatch job is retried after a timeout even though the first attempt committed.
+- Redis is unavailable or returns stale candidates.
+- PostgreSQL is temporarily unavailable.
+- A rider disconnects during an active order.
+- A customer reconnects to the SSE stream.
+- An order is cancelled while dispatch is in progress.
+- A rider location update arrives out of order.
+
+## 8. Acceptance criteria
+
+The initial release is acceptable when:
+
+- An order can be created and retrieved through the API.
+- A dispatch request finds and assigns an eligible nearby rider, when one exists.
+- Concurrent dispatch attempts cannot create duplicate active assignments.
+- Rider capacity is never exceeded by committed assignments.
+- No-rider and failure cases are represented clearly and can be retried safely.
+- A customer authorized for an order can receive live tracking updates.
+- Rider location and ETA information can be updated during an active delivery.
+- Automated tests cover the critical business rules and concurrency cases.
+
+## 9. Out of scope for the initial submission
+
+- Multi-city routing and multi-region deployment.
+- Kafka or a separate event-streaming platform.
+- Kubernetes and a microservices migration.
+- Payments, restaurant menus and inventory management.
+- Advanced route optimization across multiple simultaneous deliveries unless required by the final specification.
+- A production-grade external mapping/traffic integration unless credentials and time permit.
