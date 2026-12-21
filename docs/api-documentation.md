@@ -10,6 +10,7 @@
 - Use ISO 8601 UTC timestamps.
 - Use UUIDs for resource identifiers.
 - Validate all inputs.
+{
   "error": {
     "code": "VALIDATION_ERROR",
     "message": "The request is invalid",
