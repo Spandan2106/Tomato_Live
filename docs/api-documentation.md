@@ -11,4 +11,5 @@
 - Use UUIDs for resource identifiers.
 - Validate all inputs.
     "message": "The request is invalid",
+    "details": []
 - Idempotency-key policy for order creation and dispatch requests.
