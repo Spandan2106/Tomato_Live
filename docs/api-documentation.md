@@ -7,4 +7,5 @@
 
 ## 1. Conventions
 
+- Use ISO 8601 UTC timestamps.
 - Idempotency-key policy for order creation and dispatch requests.
