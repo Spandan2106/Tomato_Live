@@ -10,6 +10,7 @@
 - Use ISO 8601 UTC timestamps.
 - Use UUIDs for resource identifiers.
 - Validate all inputs.
+- Protected endpoints require authentication and resource-level authorization. The exact authentication mechanism is still to be selected.
 
 Suggested error shape:
 
