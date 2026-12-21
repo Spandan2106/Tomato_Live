@@ -3,4 +3,5 @@
 **Base path:** `/api/v1`  
 **Transport:** HTTPS in deployment  
 **Format:** JSON for normal API requests/responses; `text/event-stream` for SSE  
+**Status:** Contract draft — response fields may be refined during implementation
 - Idempotency-key policy for order creation and dispatch requests.
