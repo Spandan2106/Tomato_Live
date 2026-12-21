@@ -6,4 +6,5 @@
 **Status:** Contract draft — response fields may be refined during implementation
 
 ## 1. Conventions
+
 - Idempotency-key policy for order creation and dispatch requests.
