@@ -5,4 +5,5 @@
 **Format:** JSON for normal API requests/responses; `text/event-stream` for SSE  
 **Status:** Contract draft — response fields may be refined during implementation
 
+## 1. Conventions
 - Idempotency-key policy for order creation and dispatch requests.
