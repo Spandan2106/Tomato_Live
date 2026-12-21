@@ -1,6 +1,6 @@
 # Tomato Live — Entity Relationship Diagram
 
-**Status:** Initial conceptual diagram. Update after the database schema is finalized.
+**Status:** Phase 1 PostgreSQL foundation
 
 ```mermaid
 erDiagram
@@ -15,10 +15,11 @@ erDiagram
     USERS {
         uuid id PK
         varchar name
-        varchar email
+        varchar email UK
         varchar role
         boolean is_active
         timestamptz created_at
+        timestamptz updated_at
     }
 
     RIDERS {
@@ -26,6 +27,8 @@ erDiagram
         varchar availability_status
         numeric max_capacity
         numeric current_load
+        numeric latest_latitude
+        numeric latest_longitude
         timestamptz last_location_at
     }
 
@@ -52,6 +55,7 @@ erDiagram
         uuid order_id FK
         uuid rider_id FK
         varchar status
+        numeric assigned_capacity
         timestamptz assigned_at
         timestamptz ended_at
     }
@@ -62,6 +66,7 @@ erDiagram
         numeric latitude
         numeric longitude
         timestamptz recorded_at
+        timestamptz received_at
     }
 
     DISPATCH_ATTEMPTS {
@@ -70,17 +75,11 @@ erDiagram
         varchar job_id
         integer attempt_number
         varchar status
-        timestamptz created_at
+        timestamptz started_at
+        timestamptz completed_at
     }
 ```
 
-## Important integrity rule
+## Integrity rule
 
-An order may have multiple historical assignment records, but no more than one assignment with `status = ACTIVE`. Enforce this in PostgreSQL with a partial unique index or an equivalent constraint-backed design.
-
-## Notes
-
-- The diagram is logical, not executable SQL.
-- Column types and optionality must be confirmed during migration design.
-- `riders.id` is intended to reference `users.id`.
-- Location history may be reduced or omitted if only the latest location is required by the final scope.
+An order may have multiple historical assignment records, but no more than one assignment with `status = 'ACTIVE'`. The migration enforces this with the partial unique index `assignments_one_active_order_uidx`.
