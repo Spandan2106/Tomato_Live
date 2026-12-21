@@ -8,4 +8,5 @@
 ## 1. Conventions
 
 - Use ISO 8601 UTC timestamps.
+- Use UUIDs for resource identifiers.
 - Idempotency-key policy for order creation and dispatch requests.
