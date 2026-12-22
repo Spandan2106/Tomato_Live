@@ -1,4 +1,5 @@
 
+         VALUES ($1, $2)`,
         [userId, data.maxCapacity]
       );
     }
