@@ -1,4 +1,5 @@
 
+      await client.query(
         `INSERT INTO riders (id, max_capacity)
          VALUES ($1, $2)`,
         [userId, data.maxCapacity]
