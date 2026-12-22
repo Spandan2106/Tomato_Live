@@ -1,4 +1,5 @@
 
+      data: result
     });
   } catch (error: any) {
     if (error instanceof AuthServiceError) {
