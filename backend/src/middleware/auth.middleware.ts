@@ -1,4 +1,5 @@
 
+        message: "Authentication token required"
       });
     }
 
