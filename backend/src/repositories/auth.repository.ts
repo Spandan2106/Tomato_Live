@@ -1,4 +1,5 @@
 
+    `SELECT id, name, email, role, password_hash, is_active
      FROM users
      WHERE LOWER(email) = LOWER($1)
      LIMIT 1`,
