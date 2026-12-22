@@ -1,4 +1,5 @@
 
+
     console.error("Registration error:", error);
 
     return res.status(500).json({
