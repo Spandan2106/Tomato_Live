@@ -1,4 +1,5 @@
 
+  connectionTimeoutMillis: 5000
 });
 
 pool.on("error", (error) => {
