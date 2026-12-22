@@ -1,4 +1,5 @@
 
+    success: true,
     message: "Tomato Live API is running",
     timestamp: new Date().toISOString()
   });
