@@ -1,4 +1,6 @@
 
+    await client.query("COMMIT");
+
     return result.rows[0];
   } catch (error) {
     await client.query("ROLLBACK");
