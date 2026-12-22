@@ -1,4 +1,5 @@
 
+      return res.status(401).json({
         success: false,
         message: "User account is unavailable"
       });
