@@ -1,4 +1,5 @@
 
+  } catch (error: any) {
     if (error instanceof AuthServiceError) {
       return res.status(error.statusCode).json({
         success: false,
