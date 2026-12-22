@@ -1,4 +1,5 @@
 
+  idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000
 });
 
