@@ -1,4 +1,5 @@
 
+  email: string
 ): Promise<UserRecord | undefined> => {
   const result = await pool.query(
     `SELECT id, name, email, role, password_hash, is_active
