@@ -1,4 +1,5 @@
 
+// Request body parsing
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
