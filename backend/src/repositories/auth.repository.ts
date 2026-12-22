@@ -1,4 +1,5 @@
 
+     WHERE LOWER(email) = LOWER($1)
      LIMIT 1`,
     [email]
   );
