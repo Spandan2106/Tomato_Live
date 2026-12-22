@@ -1,4 +1,5 @@
 
+    }
 
     if (error.code === "23505") {
       return res.status(409).json({
