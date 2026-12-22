@@ -1,3 +1,4 @@
+    return res.status(500).json({
       success: false,
       message: "Unable to retrieve user profile"
     });
