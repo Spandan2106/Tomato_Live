@@ -1,4 +1,5 @@
 
+      message: "Registration failed"
     });
   }
 };
