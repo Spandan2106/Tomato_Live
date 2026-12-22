@@ -1,4 +1,5 @@
 
+    if (result.rows.length === 0 || !result.rows[0].is_active) {
       return res.status(401).json({
         success: false,
         message: "User account is unavailable"
