@@ -1,4 +1,5 @@
 
+app.use(express.urlencoded({ extended: true }));
 
 // Health check routes
 app.get("/health", (req, res) => {
