@@ -1,4 +1,5 @@
 
+      ]
     );
 
     if (data.role === "RIDER") {
