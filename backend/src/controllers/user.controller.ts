@@ -1,4 +1,5 @@
 
+      data: result.rows[0]
     });
   } catch (error) {
     console.error("Get current user error:", error);
