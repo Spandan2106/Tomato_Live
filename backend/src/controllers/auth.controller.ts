@@ -1,4 +1,5 @@
 
+    }
 
     console.error("Registration error:", error);
 
