@@ -1,4 +1,14 @@
 
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import healthRoutes from "./routes/health.routes";
+import authRoutes from "./routes/auth.routes";
+import userRoutes from "./routes/user.routes";
+
+const app = express();
+
+// Security middleware
 app.use(helmet());
 app.use(cors());
 
