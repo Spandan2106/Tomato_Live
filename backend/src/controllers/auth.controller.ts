@@ -1,4 +1,22 @@
 
+import { Request, Response } from "express";
+
+import {
+  registerUser,
+  loginUser,
+  AuthServiceError
+} from "../services/auth.service";
+
+export const register = async (req: Request, res: Response) => {
+  try {
+    const result = await registerUser(req.body);
+
+    return res.status(201).json({
+      success: true,
+      message: "Registration successful",
+      data: result
+    });
+  } catch (error: any) {
     if (error instanceof AuthServiceError) {
       return res.status(error.statusCode).json({
         success: false,
