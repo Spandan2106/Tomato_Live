@@ -1,4 +1,5 @@
 
+      role: payload.role
     };
 
     next();
