@@ -1,4 +1,5 @@
 
+export const findUserByEmail = async (
   email: string
 ): Promise<UserRecord | undefined> => {
   const result = await pool.query(
