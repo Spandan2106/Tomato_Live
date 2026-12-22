@@ -1,4 +1,5 @@
 
+      success: false,
       message: "Registration failed"
     });
   }
