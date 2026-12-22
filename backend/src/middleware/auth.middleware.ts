@@ -1,4 +1,5 @@
 
+    const payload = verifyAccessToken(token);
 
     req.user = {
       id: payload.userId,
