@@ -1,4 +1,6 @@
 
+app.use(helmet());
+app.use(cors());
 
 // Request body parsing
 app.use(express.json());
