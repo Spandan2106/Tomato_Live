@@ -1,3 +1,4 @@
+  } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
