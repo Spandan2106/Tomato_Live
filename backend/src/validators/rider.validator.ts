@@ -1,4 +1,5 @@
 
+  body: unknown
 ):
   | { success: true; data: UpdateRiderLocationInput }
   | { success: false; message: string } => {
