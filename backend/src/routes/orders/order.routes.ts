@@ -1,3 +1,4 @@
+  authorize("CUSTOMER"),
   createOrderController
 );
 router.get("/:id", authenticate, authorize("CUSTOMER"), getOrderController);
