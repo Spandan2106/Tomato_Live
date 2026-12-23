@@ -1,3 +1,4 @@
+        COUNT(DISTINCT oi.id) AS item_count,
         COUNT(DISTINCT ik.id) AS idempotency_record_count,
         BOOL_AND(ik.response_body IS NOT NULL) AS response_saved
       FROM orders o
