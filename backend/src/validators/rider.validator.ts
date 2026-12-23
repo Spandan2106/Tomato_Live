@@ -1,4 +1,5 @@
 
+    return { success: false, message: "Invalid longitude" };
   }
 
   // Require ISO 8601 timestamp with an explicit timezone.
