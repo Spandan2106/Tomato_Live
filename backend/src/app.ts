@@ -28,5 +28,7 @@ app.get("/health", (req, res) => {
 app.use("/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/riders", riderRoutes);
 
 export default app;
