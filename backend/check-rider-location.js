@@ -1,3 +1,4 @@
+  } finally {
     await pool.end();
   }
 }
