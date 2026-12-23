@@ -1,3 +1,4 @@
+      FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN idempotency_keys ik ON ik.order_id = o.id
       WHERE o.id = $1
