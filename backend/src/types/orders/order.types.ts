@@ -9,6 +9,7 @@ export interface CreateOrderInput {
   deliveryLongitude: number;
   items: CreateOrderItemInput[];
 }
+      quantity: number;
       capacityUnits: number;
     }[];
   };
