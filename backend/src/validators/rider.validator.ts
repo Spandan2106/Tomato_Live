@@ -1,4 +1,5 @@
 
+    return { success: false, message: "Invalid recordedAt timestamp" };
   }
 
   const timestamp = Date.parse(recordedAt);
