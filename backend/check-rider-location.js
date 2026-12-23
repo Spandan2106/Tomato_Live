@@ -1,3 +1,4 @@
+        COUNT(rl.id)::int AS location_history_count
       FROM riders r
       LEFT JOIN rider_locations rl ON rl.rider_id = r.id
       WHERE r.id = $1
