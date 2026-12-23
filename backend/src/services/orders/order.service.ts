@@ -34,6 +34,7 @@ export const createOrder = async (
     input
   );
 };
+export const getOrder = async (
   orderId: string,
   customerId: string
 ) => {
