@@ -1,3 +1,17 @@
+require("dotenv").config();
+const { Pool } = require("pg");
+
+const db = new Pool({
+  connectionString: process.env.DATABASE_URL
+});
+
+async function main() {
+  try {
+    const result = await db.query(`
+      SELECT
+        o.id AS order_id,
+        o.status,
+        o.required_capacity,
         COUNT(DISTINCT oi.id) AS item_count,
         COUNT(DISTINCT ik.id) AS idempotency_record_count,
         BOOL_AND(ik.response_body IS NOT NULL) AS response_saved
