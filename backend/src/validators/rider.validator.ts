@@ -1,4 +1,5 @@
 
+    return { success: false, message: "Invalid request body" };
   }
 
   const input = body as Record<string, unknown>;
