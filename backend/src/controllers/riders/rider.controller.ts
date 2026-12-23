@@ -1,3 +1,4 @@
+        success: false,
         message: "Location update is older than the latest recorded location"
       });
     }
