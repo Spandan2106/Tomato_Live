@@ -1,3 +1,4 @@
+      GROUP BY r.id
     `, [process.argv[2]]);
 
     console.table(result.rows);
