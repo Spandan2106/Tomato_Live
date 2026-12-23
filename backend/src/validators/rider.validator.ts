@@ -1,2 +1,3 @@
+    data: { latitude, longitude, recordedAt }
   };
 };
