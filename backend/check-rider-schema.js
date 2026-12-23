@@ -1,3 +1,4 @@
+  } catch (error) {
     console.error("Database check failed:", error.message);
   } finally {
     await pool.end();
