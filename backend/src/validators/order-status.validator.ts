@@ -1,3 +1,4 @@
+export const isValidStatusTransition = (
   currentStatus: OrderStatus,
   nextStatus: OrderStatus
 ): boolean => {
