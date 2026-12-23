@@ -1,2 +1,3 @@
+) => {
   return saveRiderLocation(riderId, input);
 };
