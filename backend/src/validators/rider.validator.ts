@@ -1,4 +1,5 @@
 
+  const input = body as Record<string, unknown>;
   const { latitude, longitude, recordedAt } = input;
 
   if (
