@@ -1,4 +1,5 @@
 
+    !Number.isFinite(longitude) ||
     longitude < -180 ||
     longitude > 180
   ) {
