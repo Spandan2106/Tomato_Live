@@ -1,3 +1,4 @@
+        : "STALE_LOCATION";
     }
 
     await client.query(
