@@ -1,3 +1,5 @@
+import { Router } from "express";
+import { authenticate } from "../../middleware/auth.middleware";
 import { authorize } from "../../middleware/role.middleware";
 import { updateRiderLocationController } from "../../controllers/riders/rider.controller";
 
