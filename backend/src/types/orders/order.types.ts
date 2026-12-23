@@ -9,6 +9,7 @@ export interface CreateOrderInput {
   deliveryLongitude: number;
   items: CreateOrderItemInput[];
 }
+    createdAt: string;
     items: {
       name: string;
       quantity: number;
