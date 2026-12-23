@@ -1,4 +1,5 @@
 
+    !isoTimestampPattern.test(recordedAt)
   ) {
     return { success: false, message: "Invalid recordedAt timestamp" };
   }
