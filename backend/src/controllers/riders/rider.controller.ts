@@ -1,3 +1,4 @@
+    });
   } catch (error) {
     console.error("Rider location update error:", error);
 
