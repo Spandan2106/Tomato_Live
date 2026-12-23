@@ -1,4 +1,5 @@
 
+  | { success: true; data: UpdateRiderLocationInput }
   | { success: false; message: string } => {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { success: false, message: "Invalid request body" };
