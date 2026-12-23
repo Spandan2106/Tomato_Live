@@ -1,4 +1,5 @@
 
+    longitude < -180 ||
     longitude > 180
   ) {
     return { success: false, message: "Invalid longitude" };
