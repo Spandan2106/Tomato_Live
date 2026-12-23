@@ -1,3 +1,5 @@
+
+router.post(
   "/",
   authenticate,
   authorize("CUSTOMER"),
