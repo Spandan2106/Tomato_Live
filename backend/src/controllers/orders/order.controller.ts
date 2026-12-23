@@ -1,3 +1,4 @@
+    console.error("Get order error:", error);
 
     return res.status(500).json({
       success: false,
