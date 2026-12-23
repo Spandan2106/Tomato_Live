@@ -1,3 +1,4 @@
+router.post(
   "/location",
   authenticate,
   authorize("RIDER"),
