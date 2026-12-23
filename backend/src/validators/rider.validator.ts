@@ -1,4 +1,5 @@
 
+  const { latitude, longitude, recordedAt } = input;
 
   if (
     typeof latitude !== "number" ||
