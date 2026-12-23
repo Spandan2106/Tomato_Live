@@ -1,3 +1,4 @@
+  input: CreateOrderInput
 ) => {
   const normalizedKey = idempotencyKey.trim();
 
