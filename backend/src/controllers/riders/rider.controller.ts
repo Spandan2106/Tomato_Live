@@ -1,3 +1,21 @@
+import { Request, Response } from "express";
+import { validateRiderLocation } from "../../validators/rider.validator";
+import { updateRiderLocation } from "../../services/riders/rider.service";
+
+export const updateRiderLocationController = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const validation = validateRiderLocation(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: validation.message
+      });
+    }
+
     const riderId = req.user?.id;
 
     if (!riderId) {
