@@ -1,4 +1,5 @@
 
+  if (
     typeof latitude !== "number" ||
     !Number.isFinite(latitude) ||
     latitude < -90 ||
