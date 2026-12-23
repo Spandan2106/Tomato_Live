@@ -1,3 +1,4 @@
+      });
     }
 
     if (result === "STALE_LOCATION") {
