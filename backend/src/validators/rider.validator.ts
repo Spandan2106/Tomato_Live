@@ -1,4 +1,5 @@
 
+  if (
     typeof recordedAt !== "string" ||
     !isoTimestampPattern.test(recordedAt)
   ) {
