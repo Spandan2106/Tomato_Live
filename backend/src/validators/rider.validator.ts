@@ -1,4 +1,5 @@
 
+  const timestamp = Date.parse(recordedAt);
 
   if (!Number.isFinite(timestamp)) {
     return { success: false, message: "Invalid recordedAt timestamp" };
