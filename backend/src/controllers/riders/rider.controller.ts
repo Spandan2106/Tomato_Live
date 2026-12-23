@@ -1,3 +1,4 @@
+      success: true,
       message: "Rider location updated successfully"
     });
   } catch (error) {
