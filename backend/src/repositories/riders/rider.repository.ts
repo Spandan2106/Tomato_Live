@@ -1,3 +1,4 @@
+      ]
     );
 
     await client.query("COMMIT");
