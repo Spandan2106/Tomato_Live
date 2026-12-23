@@ -1,3 +1,4 @@
+  | "ASSIGNED"
   | "PICKED_UP"
   | "DELIVERED"
   | "CANCELLED";
