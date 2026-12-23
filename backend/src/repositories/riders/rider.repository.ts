@@ -1,3 +1,4 @@
+        [riderId]
       );
 
       await client.query("ROLLBACK");
