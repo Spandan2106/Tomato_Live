@@ -1,4 +1,5 @@
 
+    latitude > 90
   ) {
     return { success: false, message: "Invalid latitude" };
   }
