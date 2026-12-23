@@ -1,3 +1,4 @@
+    }
 
     if (result === "STALE_LOCATION") {
       return res.status(409).json({
