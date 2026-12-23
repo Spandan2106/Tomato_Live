@@ -1,3 +1,4 @@
+        "SELECT id FROM riders WHERE id = $1",
         [riderId]
       );
 
