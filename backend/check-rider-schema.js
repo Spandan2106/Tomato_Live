@@ -1,3 +1,4 @@
+      ORDER BY table_name, ordinal_position
     `);
 
     console.table(result.rows);
