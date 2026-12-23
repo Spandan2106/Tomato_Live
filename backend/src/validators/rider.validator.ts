@@ -1,4 +1,5 @@
 
+export const validateRiderLocation = (
   body: unknown
 ):
   | { success: true; data: UpdateRiderLocationInput }
