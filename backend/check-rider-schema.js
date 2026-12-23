@@ -1,3 +1,4 @@
+require("dotenv").config();
 const pool = require("./dist/config/database").default;
 
 async function main() {
