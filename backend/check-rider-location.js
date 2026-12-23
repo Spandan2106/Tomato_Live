@@ -1,3 +1,4 @@
+    `, [process.argv[2]]);
 
     console.table(result.rows);
   } finally {
