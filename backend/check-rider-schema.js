@@ -1,3 +1,4 @@
+    `);
 
     console.table(result.rows);
   } catch (error) {
