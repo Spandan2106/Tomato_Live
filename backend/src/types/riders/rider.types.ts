@@ -1,2 +1,3 @@
+  longitude: number;
   recordedAt: string;
 }
