@@ -1,3 +1,4 @@
+    super(message);
     this.name = "InvalidIdempotencyKeyError";
   }
 }
