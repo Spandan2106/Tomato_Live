@@ -1,3 +1,4 @@
+import { authorize } from "../../middleware/role.middleware";
 import {
   createOrderController,
   getOrderController
