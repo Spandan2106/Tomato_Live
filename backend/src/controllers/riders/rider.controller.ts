@@ -1,3 +1,4 @@
+        message: "Rider profile not found"
       });
     }
 
