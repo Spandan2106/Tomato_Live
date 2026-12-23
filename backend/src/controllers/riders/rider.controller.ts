@@ -1,3 +1,4 @@
+      message: "Rider location updated successfully"
     });
   } catch (error) {
     console.error("Rider location update error:", error);
