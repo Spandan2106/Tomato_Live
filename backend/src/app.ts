@@ -5,6 +5,7 @@ import helmet from "helmet";
 import healthRoutes from "./routes/health.routes";
 import authRoutes from "./routes/auth.routes";
 import userRoutes from "./routes/user.routes";
+import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
