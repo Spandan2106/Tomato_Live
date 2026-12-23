@@ -1,3 +1,4 @@
+import { UpdateRiderLocationInput } from "../../types/riders/rider.types";
 import { saveRiderLocation } from "../../repositories/riders/rider.repository";
 
 export const updateRiderLocation = async (
