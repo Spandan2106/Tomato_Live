@@ -1,2 +1,3 @@
+  DELIVERED: [],
   CANCELLED: []
 };
