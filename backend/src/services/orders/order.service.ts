@@ -1,3 +1,4 @@
+  customerId: string,
   idempotencyKey: string,
   input: CreateOrderInput
 ) => {
