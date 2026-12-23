@@ -1,3 +1,4 @@
+import { saveRiderLocation } from "../../repositories/riders/rider.repository";
 
 export const updateRiderLocation = async (
   riderId: string,
