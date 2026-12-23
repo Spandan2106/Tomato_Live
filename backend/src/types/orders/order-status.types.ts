@@ -1,3 +1,4 @@
+  | "READY_FOR_DISPATCH"
   | "ASSIGNED"
   | "PICKED_UP"
   | "DELIVERED"
