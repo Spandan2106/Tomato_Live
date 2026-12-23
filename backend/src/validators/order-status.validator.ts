@@ -1,1 +1,2 @@
+  return ALLOWED_ORDER_TRANSITIONS[currentStatus].includes(nextStatus);
 };
