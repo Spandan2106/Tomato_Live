@@ -1,3 +1,4 @@
+      WHERE r.id = $1
       GROUP BY r.id
     `, [process.argv[2]]);
 
