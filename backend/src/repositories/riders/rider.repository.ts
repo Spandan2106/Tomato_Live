@@ -1,3 +1,4 @@
+        input.latitude,
         input.longitude,
         input.recordedAt
       ]
