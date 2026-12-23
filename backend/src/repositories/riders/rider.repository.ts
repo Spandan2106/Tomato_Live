@@ -1,3 +1,4 @@
+        ? "RIDER_NOT_FOUND"
         : "STALE_LOCATION";
     }
 
