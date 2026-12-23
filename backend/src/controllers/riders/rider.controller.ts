@@ -1,3 +1,4 @@
+    );
 
     if (result === "RIDER_NOT_FOUND") {
       return res.status(404).json({
