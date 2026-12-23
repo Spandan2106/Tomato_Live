@@ -1,3 +1,4 @@
+        input.longitude,
         input.recordedAt
       ]
     );
