@@ -1,3 +1,4 @@
+    const riderId = req.user?.id;
 
     if (!riderId) {
       return res.status(401).json({
