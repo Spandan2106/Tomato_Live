@@ -1,3 +1,4 @@
+      return res.status(404).json({
         success: false,
         message: "Rider profile not found"
       });
