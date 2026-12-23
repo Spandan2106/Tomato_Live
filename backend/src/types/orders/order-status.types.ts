@@ -1,3 +1,4 @@
+export const ALLOWED_ORDER_TRANSITIONS: Record<
   OrderStatus,
   OrderStatus[]
 > = {
