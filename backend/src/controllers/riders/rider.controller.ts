@@ -1,3 +1,4 @@
+        success: false,
         message: "Rider profile not found"
       });
     }
