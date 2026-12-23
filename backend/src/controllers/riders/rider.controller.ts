@@ -1,3 +1,4 @@
+    console.error("Rider location update error:", error);
 
     return res.status(500).json({
       success: false,
