@@ -1,3 +1,4 @@
+    console.table(result.rows);
   } finally {
     await pool.end();
   }
