@@ -1,3 +1,4 @@
+
       await client.query("ROLLBACK");
 
       return riderResult.rowCount === 0
