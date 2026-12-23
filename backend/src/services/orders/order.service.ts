@@ -1,3 +1,4 @@
+import { CreateOrderInput } from "../../types/orders/order.types";
 import { createOrderTransaction } from "../../repositories/orders/order.repository";
 
 export class InvalidIdempotencyKeyError extends Error {
