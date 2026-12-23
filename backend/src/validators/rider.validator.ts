@@ -1,4 +1,5 @@
 
+  if (timestamp > Date.now() + 30_000) {
     return {
       success: false,
       message: "Location timestamp cannot be in the future"
