@@ -1,3 +1,4 @@
+export type OrderStatus =
   | "CREATED"
   | "READY_FOR_DISPATCH"
   | "ASSIGNED"
