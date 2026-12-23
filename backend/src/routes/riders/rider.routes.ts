@@ -1,3 +1,4 @@
+  updateRiderLocationController
 );
 
 export default router;
