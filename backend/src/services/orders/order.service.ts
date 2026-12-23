@@ -1,3 +1,4 @@
+  if (!normalizedKey || normalizedKey.length > 255) {
     throw new InvalidIdempotencyKeyError(
       "A valid Idempotency-Key header is required (maximum 255 characters)"
     );
