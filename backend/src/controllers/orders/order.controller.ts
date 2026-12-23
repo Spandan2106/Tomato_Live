@@ -1,3 +1,4 @@
+    const order = await getOrder(orderId, customerId);
 
     if (!order) {
       return res.status(404).json({
