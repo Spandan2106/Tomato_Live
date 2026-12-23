@@ -1,3 +1,4 @@
+  PICKED_UP: ["DELIVERED"],
   DELIVERED: [],
   CANCELLED: []
 };
