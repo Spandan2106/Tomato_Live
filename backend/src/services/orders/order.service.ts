@@ -1,3 +1,4 @@
+    customerId,
     normalizedKey,
     requestHash,
     input
