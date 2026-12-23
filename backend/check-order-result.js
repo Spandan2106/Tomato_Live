@@ -1,3 +1,4 @@
+  } catch (error) {
     console.error(error);
   } finally {
     await db.end();
