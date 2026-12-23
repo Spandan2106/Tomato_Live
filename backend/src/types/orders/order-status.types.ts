@@ -1,3 +1,4 @@
+  | "DELIVERED"
   | "CANCELLED";
 
 export const ALLOWED_ORDER_TRANSITIONS: Record<
