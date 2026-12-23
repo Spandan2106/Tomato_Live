@@ -1,3 +1,4 @@
+  createOrderController
 );
 router.get("/:id", authenticate, authorize("CUSTOMER"), getOrderController);
 export default router;
