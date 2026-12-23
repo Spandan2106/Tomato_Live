@@ -1,3 +1,4 @@
+  OrderStatus,
   OrderStatus[]
 > = {
   CREATED: ["READY_FOR_DISPATCH", "CANCELLED"],
