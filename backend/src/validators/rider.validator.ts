@@ -1,4 +1,5 @@
 
+  }
 
   // Require ISO 8601 timestamp with an explicit timezone.
   const isoTimestampPattern =
