@@ -1,3 +1,4 @@
+    normalizedKey,
     requestHash,
     input
   );
