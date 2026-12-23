@@ -1,3 +1,4 @@
+  const normalizedKey = idempotencyKey.trim();
 
   if (!normalizedKey || normalizedKey.length > 255) {
     throw new InvalidIdempotencyKeyError(
