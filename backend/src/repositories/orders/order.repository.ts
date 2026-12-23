@@ -152,4 +152,50 @@ export const createOrderTransaction = async (
     client.release();
   }
 };
+
+// Fetch an order by ID for a specific customer.
+export const getOrderById = async (
+  orderId: string,
+  customerId: string
+) => {
+  const orderResult = await pool.query(
+    `SELECT
+       id,
+       status,
+       required_capacity,
+       delivery_latitude,
+       delivery_longitude,
+       created_at
+     FROM orders
+     WHERE id = $1 AND customer_id = $2`,
+    [orderId, customerId]
+  );
+
+  if (orderResult.rowCount === 0) {
+    return null;
+  }
+
+  const order = orderResult.rows[0];
+
+  const itemsResult = await pool.query(
+    `SELECT name, quantity, capacity_units
+     FROM order_items
+     WHERE order_id = $1
+     ORDER BY created_at ASC, id ASC`,
+    [orderId]
+  );
+
+  return {
+    id: order.id,
+    status: order.status,
+    requiredCapacity: Number(order.required_capacity),
+    deliveryLatitude: Number(order.delivery_latitude),
+    deliveryLongitude: Number(order.delivery_longitude),
+    createdAt: order.created_at.toISOString(),
+    items: itemsResult.rows.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      capacityUnits: Number(item.capacity_units)
+    }))
+  };
 };
