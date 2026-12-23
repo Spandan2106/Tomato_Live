@@ -1,3 +1,4 @@
+  authorize("RIDER"),
   updateRiderLocationController
 );
 
