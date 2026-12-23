@@ -1,3 +1,4 @@
+        COUNT(DISTINCT ik.id) AS idempotency_record_count,
         BOOL_AND(ik.response_body IS NOT NULL) AS response_saved
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
