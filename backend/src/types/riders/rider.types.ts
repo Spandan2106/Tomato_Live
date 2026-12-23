@@ -1,1 +1,2 @@
+  recordedAt: string;
 }
