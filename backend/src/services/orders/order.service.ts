@@ -1,3 +1,4 @@
+    .update(JSON.stringify(input))
     .digest("hex");
 
   return createOrderTransaction(
