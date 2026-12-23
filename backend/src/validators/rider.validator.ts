@@ -1,4 +1,5 @@
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { success: false, message: "Invalid request body" };
   }
 
