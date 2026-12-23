@@ -1,3 +1,4 @@
+    );
   }
 
   // Generate a stable SHA-256 hash of the validated request.
