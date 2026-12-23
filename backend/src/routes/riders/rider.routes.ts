@@ -1,3 +1,4 @@
+import { authorize } from "../../middleware/role.middleware";
 import { updateRiderLocationController } from "../../controllers/riders/rider.controller";
 
 const router = Router();
