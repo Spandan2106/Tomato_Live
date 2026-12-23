@@ -1,3 +1,4 @@
+      return res.status(409).json({
         success: false,
         message: "Location update is older than the latest recorded location"
       });
