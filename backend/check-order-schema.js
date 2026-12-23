@@ -1,3 +1,4 @@
+    await db.end();
   }
 }
 
