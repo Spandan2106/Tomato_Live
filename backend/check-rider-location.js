@@ -1,3 +1,4 @@
+        r.latest_longitude,
         r.last_location_at,
         COUNT(rl.id)::int AS location_history_count
       FROM riders r
