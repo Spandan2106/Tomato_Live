@@ -1,3 +1,4 @@
+    .digest("hex");
 
   return createOrderTransaction(
     customerId,
