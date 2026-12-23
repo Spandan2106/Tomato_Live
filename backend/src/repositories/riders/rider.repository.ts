@@ -1,3 +1,4 @@
+       VALUES ($1, $2, $3, $4)`,
       [
         riderId,
         input.latitude,
