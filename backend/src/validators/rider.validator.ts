@@ -1,4 +1,5 @@
 
+
   // Allow 30 seconds of clock difference.
   if (timestamp > Date.now() + 30_000) {
     return {
