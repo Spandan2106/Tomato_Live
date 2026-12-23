@@ -34,6 +34,7 @@ export const createOrder = async (
     input
   );
 };
+  customerId: string
 ) => {
   return getOrderById(orderId, customerId);
 };
