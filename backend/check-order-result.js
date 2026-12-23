@@ -1,3 +1,4 @@
+      GROUP BY o.id
     `, ["2587fe78-eeb1-4cd8-b0ff-6e8046a6edbd"]);
 
     console.table(result.rows);
