@@ -1,3 +1,4 @@
+  "/location",
   authenticate,
   authorize("RIDER"),
   updateRiderLocationController
