@@ -1,3 +1,4 @@
+  OrderStatus,
   ALLOWED_ORDER_TRANSITIONS
 } from "../types/orders/order-status.types";
 
