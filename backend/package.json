@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts"
+    "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts",
+    "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts"
   },
   "keywords": [],
   "author": "",
