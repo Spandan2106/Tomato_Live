@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+    try {
       await dispatchQueue.add(
         "ORDER_CREATED",
         {
