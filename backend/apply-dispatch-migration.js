@@ -1,4 +1,5 @@
 
+  try {
       __dirname,
 
     await client.query("BEGIN");
