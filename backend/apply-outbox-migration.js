@@ -21,6 +21,7 @@ async function main() {
       console.log("dispatch_outbox already exists. Skipping migration.");
       await client.query("ROLLBACK");
       return;
+    }
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
