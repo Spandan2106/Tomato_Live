@@ -1,2 +1,3 @@
+  outboxId: string;
   orderId: string;
 }
