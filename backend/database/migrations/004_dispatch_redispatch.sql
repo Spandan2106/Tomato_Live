@@ -1,3 +1,4 @@
+ON dispatch_outbox(order_id)
 WHERE event_type = 'ORDER_CREATED';
 
 CREATE UNIQUE INDEX dispatch_outbox_redispatch_round_uidx
