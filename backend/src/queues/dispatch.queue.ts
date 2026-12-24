@@ -15,6 +15,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
       backoff: {
         type: "exponential",
         delay: 1000
+      },
       }
     }
   }
