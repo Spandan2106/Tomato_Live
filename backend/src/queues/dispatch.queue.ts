@@ -22,6 +22,8 @@ const dispatchQueue = new Queue<DispatchJobData>(
         count: 1000
       },
 
+      removeOnFail: {
+        age: 604800
       }
     }
   }
