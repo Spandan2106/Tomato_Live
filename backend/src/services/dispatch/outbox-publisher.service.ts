@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+    } catch (error) {
       const message =
         error instanceof Error ? error.message : "Unknown publishing error";
 
