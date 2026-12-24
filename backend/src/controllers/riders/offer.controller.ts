@@ -1,4 +1,5 @@
 
+    });
   } catch (error) {
     console.error("Offer acceptance error:", error);
 
