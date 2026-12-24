@@ -6,6 +6,8 @@ import {
   updateRiderAvailabilityController,
   updateRiderCapacityController
 } from "../../controllers/riders/rider.controller";
+import { acceptOfferController } from "../../controllers/riders/offer.controller";
+import { getRiderOffersController } from "../../controllers/riders/rider-offer.controller";
 
 const router = Router();
 
@@ -28,6 +30,20 @@ router.patch(
   authenticate,
   authorize("RIDER"),
   updateRiderCapacityController
+);
+
+router.post(
+  "/offers/:offerId/accept",
+  authenticate,
+  authorize("RIDER"),
+  acceptOfferController
+);
+
+router.get(
+  "/offers",
+  authenticate,
+  authorize("RIDER"),
+  getRiderOffersController
 );
 
 export default router;
