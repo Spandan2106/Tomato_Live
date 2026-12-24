@@ -1,5 +1,4 @@
 
-import { UpdateRiderLocationInput } from "../types/riders/rider.types";
 import {
   UpdateRiderLocationInput,
   UpdateRiderAvailabilityInput,
