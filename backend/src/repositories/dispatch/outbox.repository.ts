@@ -12,3 +12,4 @@ export async function claimPendingOutboxEvents(
 ): Promise<OutboxEvent[]> {
   const result = await pool.query<OutboxEvent>(
     `
+    WITH claimed AS (
