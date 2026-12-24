@@ -129,6 +129,42 @@ export const markDispatchAttemptNoRider = async (
   );
 };
 
+export const scheduleNoRiderRedispatch = async (
+  orderId: string,
+  jobId: string
+): Promise<boolean> => {
+  const result = await pool.query(
+    `
+    WITH retry_count AS (
+      SELECT COUNT(*) AS total
+      FROM dispatch_outbox
+      WHERE order_id = $1
+        AND event_type = 'ORDER_REDISPATCH'
+        AND payload->>'roundKey' LIKE 'no-rider-%'
+    )
+    INSERT INTO dispatch_outbox (
+      order_id,
+      event_type,
+      payload,
+      available_at
+    )
+    SELECT
+      $1,
+      'ORDER_REDISPATCH',
+      $2::jsonb,
+      CURRENT_TIMESTAMP + INTERVAL '30 seconds'
+    FROM retry_count
+    WHERE total < 5
+    ON CONFLICT DO NOTHING
+    RETURNING id
+    `,
+    [
+      orderId,
+      JSON.stringify({
+        orderId,
+        roundKey: `no-rider-${jobId}`
+      })
+    ]
   );
 
   return (result.rowCount ?? 0) > 0;
