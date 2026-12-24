@@ -1,3 +1,4 @@
+require("dotenv").config();
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
