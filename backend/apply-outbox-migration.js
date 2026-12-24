@@ -7,6 +7,7 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
+async function main() {
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
