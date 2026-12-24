@@ -1,3 +1,4 @@
+        isPublishing = false;
       }
     }
 
