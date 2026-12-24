@@ -1,3 +1,4 @@
+DROP CONSTRAINT IF EXISTS dispatch_outbox_order_event_uidx;
 
 CREATE UNIQUE INDEX dispatch_outbox_order_created_uidx
 ON dispatch_outbox(order_id)
