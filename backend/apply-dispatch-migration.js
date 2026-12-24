@@ -5,6 +5,7 @@ const path = require("path");
     const migrationPath = path.join(
       __dirname,
       "database",
+      "migrations",
 
     await client.query("BEGIN");
     await client.query(sql);
