@@ -1,4 +1,5 @@
 
+    await client.query("BEGIN");
     await client.query("ROLLBACK");
     throw error;
   } finally {
