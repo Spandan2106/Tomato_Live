@@ -8,6 +8,7 @@ const pool = new Pool({
 });
 
 async function main() {
+  const client = await pool.connect();
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
