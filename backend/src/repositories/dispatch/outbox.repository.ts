@@ -7,3 +7,4 @@ export interface OutboxEvent {
   attempts: number;
 }
 
+export async function claimPendingOutboxEvents(
