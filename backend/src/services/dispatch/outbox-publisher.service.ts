@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+          orderId: event.order_id
         },
         {
           jobId: `outbox-${event.id}`
