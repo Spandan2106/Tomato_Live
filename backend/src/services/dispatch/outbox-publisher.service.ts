@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+
 export const publishPendingOutboxEvents = async (): Promise<void> => {
   const events = await claimPendingOutboxEvents(10);
 
