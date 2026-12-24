@@ -1,3 +1,4 @@
+    await sleep(100);
   }
 
   await dispatchQueue.close();
