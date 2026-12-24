@@ -31,7 +31,6 @@ export const getDispatchState = async (
 
     GROUP BY o.id, o.status
     `,
-    [orderId]
   );
 
   if (result.rowCount === 0) {
