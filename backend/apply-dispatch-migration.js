@@ -1,3 +1,4 @@
+const fs = require("fs");
 
   try {
     const migrationPath = path.join(
