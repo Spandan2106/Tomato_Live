@@ -30,7 +30,6 @@ export const getDispatchState = async (
     WHERE o.id = $1
 
     GROUP BY o.id, o.status
-    return {
       orderStatus: null,
       pendingOffers: 0,
       acceptedOffers: 0
