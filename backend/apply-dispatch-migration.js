@@ -1,3 +1,4 @@
+      __dirname,
 
     await client.query("BEGIN");
     await client.query(sql);
