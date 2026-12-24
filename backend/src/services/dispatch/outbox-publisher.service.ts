@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+      await markOutboxEventPublished(event.id);
 
       console.log(`Outbox event published: ${event.id}`);
     } catch (error) {
