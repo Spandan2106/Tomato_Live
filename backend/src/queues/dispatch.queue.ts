@@ -19,6 +19,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
 
       removeOnComplete: {
         age: 86400,
+        count: 1000
       }
     }
   }
