@@ -6,4 +6,5 @@ export interface DispatchState {
   acceptedOffers: number;
 }
 
+export const getDispatchState = async (
 };
