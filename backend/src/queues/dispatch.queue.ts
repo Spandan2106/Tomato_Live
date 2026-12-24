@@ -13,6 +13,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
       attempts: 5,
 
       backoff: {
+        type: "exponential",
       }
     }
   }
