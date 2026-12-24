@@ -4,8 +4,28 @@ import {
   markOutboxEventPublished,
   scheduleOutboxRetry
 } from "../../repositories/dispatch/outbox.repository";
+import { persistTerminalDispatchJobFailure } from "./dispatch-job-failure.service";
+
+const reconcileTerminalDispatchFailures = async (): Promise<void> => {
+  const failedJobs = await dispatchQueue.getFailed(0, 49);
+
+  for (const job of failedJobs) {
+    try {
+      await persistTerminalDispatchJobFailure(job);
+      console.log(`Terminal dispatch failure recorded: ${job.id}`);
+    } catch (error) {
+      console.error(`Failed to reconcile terminal dispatch job ${job.id}:`, error);
+    }
+  }
+};
 
 export const publishPendingOutboxEvents = async (): Promise<void> => {
+  try {
+    await reconcileTerminalDispatchFailures();
+  } catch (error) {
+    console.error("Failed to inspect terminal dispatch jobs:", error);
+  }
+
   const events = await claimPendingOutboxEvents(10);
 
   for (const event of events) {

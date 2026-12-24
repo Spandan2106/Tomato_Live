@@ -3,6 +3,10 @@ import "dotenv/config";
 import { publishPendingOutboxEvents } from "../services/dispatch/outbox-publisher.service";
 import dispatchQueue, { producerConnection } from "../queues/dispatch.queue";
 import pool from "../config/database";
+import {
+  createWorkerShutdown,
+  registerWorkerShutdown
+} from "./worker-shutdown";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -30,25 +34,22 @@ const runPublisher = async (): Promise<void> => {
   }
 };
 
-const shutdown = async (): Promise<void> => {
-  console.log("Shutting down outbox publisher...");
+const shutdown = createWorkerShutdown("outbox publisher", [
+  {
+    description: "publisher loop",
+    run: async () => {
+      isRunning = false;
+      while (isPublishing) {
+        await sleep(100);
+      }
+    }
+  },
+  { description: "dispatch queue", run: () => dispatchQueue.close() },
+  { description: "producer Redis connection", run: () => producerConnection.disconnect() },
+  { description: "PostgreSQL pool", run: () => pool.end() }
+]);
 
-  isRunning = false;
-
-  while (isPublishing) {
-    await sleep(100);
-  }
-
-  await dispatchQueue.close();
-  producerConnection.disconnect();
-  await pool.end();
-
-  console.log("Outbox publisher stopped.");
-  process.exit(0);
-};
-
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+registerWorkerShutdown(shutdown);
 
 runPublisher().catch((error) => {
   console.error("Publisher process failed:", error);

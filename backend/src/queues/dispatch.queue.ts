@@ -1,6 +1,9 @@
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
-import { DISPATCH_QUEUE_NAME } from "./dispatch-name";
+import {
+  DISPATCH_JOB_ATTEMPTS,
+  DISPATCH_QUEUE_NAME
+} from "./dispatch-name";
 import type { DispatchJobData } from "../types/dispatch/dispatch.types";
 
 const redisUrl = process.env.REDIS_URL;
@@ -19,7 +22,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
     connection: producerConnection,
 
     defaultJobOptions: {
-      attempts: 5,
+      attempts: DISPATCH_JOB_ATTEMPTS,
 
       backoff: {
         type: "exponential",
@@ -31,9 +34,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
         count: 1000
       },
 
-      removeOnFail: {
-        age: 604800
-      }
+      removeOnFail: false
     }
   }
 );

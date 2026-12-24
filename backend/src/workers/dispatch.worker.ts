@@ -3,10 +3,18 @@ import "dotenv/config";
 
 import { Worker, Job } from "bullmq";
 import redisConnection from "../config/redis";
-import { DISPATCH_QUEUE_NAME } from "../queues/dispatch-name";
+import {
+  DISPATCH_JOB_ATTEMPTS,
+  DISPATCH_QUEUE_NAME
+} from "../queues/dispatch-name";
 import pool from "../config/database";
 import type { DispatchJobData } from "../types/dispatch/dispatch.types";
 import { dispatchOrder } from "../services/dispatch/dispatch-order.service";
+import { persistTerminalDispatchJobFailure } from "../services/dispatch/dispatch-job-failure.service";
+import {
+  createWorkerShutdown,
+  registerWorkerShutdown
+} from "./worker-shutdown";
 
 const dispatchWorker = new Worker<DispatchJobData>(
   DISPATCH_QUEUE_NAME,
@@ -46,17 +54,23 @@ dispatchWorker.on("completed", (job, result) => {
 
 dispatchWorker.on("failed", (job, error) => {
   console.error(`Dispatch job failed: ${job?.id}`, error.message);
+
+  if (!job || job.attemptsMade < (job.opts.attempts ?? DISPATCH_JOB_ATTEMPTS)) {
+    return;
+  }
+
+  void persistTerminalDispatchJobFailure(job, error).catch((recordError) => {
+    console.error(
+      `Failed to persist terminal dispatch failure ${job?.id}; publisher will reconcile it:`,
+      recordError
+    );
+  });
 });
 
-const shutdown = async (): Promise<void> => {
-  console.log("Shutting down dispatch worker...");
+const shutdown = createWorkerShutdown("dispatch worker", [
+  { description: "dispatch worker", run: () => dispatchWorker.close() },
+  { description: "Redis connection", run: () => redisConnection.quit() },
+  { description: "PostgreSQL pool", run: () => pool.end() }
+]);
 
-  await dispatchWorker.close();
-  await redisConnection.quit();
-  await pool.end();
-
-  process.exit(0);
-};
-
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+registerWorkerShutdown(shutdown);

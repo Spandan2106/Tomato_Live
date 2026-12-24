@@ -5,6 +5,10 @@ import {
   expireOffersAndScheduleRedispatch,
   recoverStaleDispatchAttempts
 } from "../repositories/dispatch/offer-expiration.repository";
+import {
+  createWorkerShutdown,
+  registerWorkerShutdown
+} from "./worker-shutdown";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -42,22 +46,20 @@ const runExpirationWorker = async (): Promise<void> => {
   }
 };
 
-const shutdown = async (): Promise<void> => {
-  console.log("Shutting down offer expiration worker...");
+const shutdown = createWorkerShutdown("offer expiration worker", [
+  {
+    description: "expiration loop",
+    run: async () => {
+      isRunning = false;
+      while (isProcessing) {
+        await sleep(100);
+      }
+    }
+  },
+  { description: "PostgreSQL pool", run: () => pool.end() }
+]);
 
-  isRunning = false;
-
-  while (isProcessing) {
-    await sleep(100);
-  }
-
-  console.log("Offer expiration worker stopped.");
-  await pool.end();
-  process.exit(0);
-};
-
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+registerWorkerShutdown(shutdown);
 
 runExpirationWorker().catch(error => {
   console.error("Expiration worker failed:", error);
