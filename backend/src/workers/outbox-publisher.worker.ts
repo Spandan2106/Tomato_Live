@@ -1,3 +1,4 @@
+  console.log("Outbox publisher stopped.");
   process.exit(0);
 };
 
