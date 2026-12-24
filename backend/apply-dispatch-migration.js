@@ -1,3 +1,4 @@
+  } finally {
     client.release();
   }
 }
