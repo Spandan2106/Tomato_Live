@@ -19,6 +19,8 @@ export const getDispatchState = async (
           AND d.expires_at > CURRENT_TIMESTAMP
       ) AS pending_offers,
 
+      COUNT(*) FILTER (
+        WHERE d.status = 'ACCEPTED'
       ) AS accepted_offers
 
     FROM orders o
