@@ -1,3 +1,4 @@
+
   await dispatchQueue.close();
 
   console.log("Outbox publisher stopped.");
