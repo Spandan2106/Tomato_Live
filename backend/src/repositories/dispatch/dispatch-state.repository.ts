@@ -8,4 +8,5 @@ export interface DispatchState {
 
 export const getDispatchState = async (
   orderId: string
+): Promise<DispatchState> => {
 };
