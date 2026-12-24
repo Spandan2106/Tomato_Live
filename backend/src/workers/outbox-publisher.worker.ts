@@ -1,3 +1,4 @@
+let isRunning = true;
 let isPublishing = false;
 
 const sleep = (ms: number): Promise<void> =>
