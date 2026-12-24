@@ -1,3 +1,4 @@
+CHECK (event_type IN ('ORDER_CREATED', 'ORDER_REDISPATCH'));
 
 ALTER TABLE dispatch_outbox
 DROP CONSTRAINT IF EXISTS dispatch_outbox_order_event_uidx;
