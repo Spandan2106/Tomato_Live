@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts",
     "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts"
+    "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts",
     "worker:expiration": "tsx watch src/workers/offer-expiration.worker.ts"
   },
   "keywords": [],
