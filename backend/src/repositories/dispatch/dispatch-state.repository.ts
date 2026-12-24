@@ -5,4 +5,5 @@ export interface DispatchState {
   pendingOffers: number;
   acceptedOffers: number;
 }
+
 };
