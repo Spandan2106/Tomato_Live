@@ -44,7 +44,9 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const { processDispatch } = require("../src/repositories/dispatch/dispatch.repository");
     const { acceptDispatchOffer } = require("../src/repositories/dispatch/offer-acceptance.repository");
     const { expireOffersAndScheduleRedispatch } = require("../src/repositories/dispatch/offer-expiration.repository");
+    const { persistTerminalDispatchJobFailure } = require("../src/services/dispatch/dispatch-job-failure.service");
     const { createOrderTransaction } = require("../src/repositories/orders/order.repository");
+    const { DISPATCH_JOB_ATTEMPTS } = require("../src/queues/dispatch-name");
     const checkSchema = await appPool.query("SELECT current_schema() AS name");
     assert.equal(checkSchema.rows[0].name, schema);
     // Fail before application writes if any expected table would resolve to public.
@@ -53,7 +55,8 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     );
     const present = new Set(tables.rows.map(row => row.tablename));
     for (const name of ["users", "riders", "orders", "order_items", "assignments",
-      "dispatch_attempts", "dispatch_offers", "dispatch_outbox", "idempotency_keys"]) {
+      "dispatch_attempts", "dispatch_offers", "dispatch_outbox", "dispatch_job_failures",
+      "idempotency_keys"]) {
       assert.ok(present.has(name), `Missing isolated table: ${name}`);
     }
 
@@ -129,6 +132,68 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     );
     assert.equal(Number(rounds.rows[0].count), 5);
     assert.equal((await appPool.query("SELECT status FROM orders WHERE id=$1", [c])).rows[0].status, "READY_FOR_DISPATCH");
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const terminalRider = await rider(0, 5);
+    const terminalOrder = await order("terminal-failure");
+    const outboxId = (await appPool.query(
+      "SELECT id FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_CREATED'",
+      [terminalOrder]
+    )).rows[0].id;
+    const terminalJobId = "outbox-" + outboxId;
+    await processDispatch(terminalOrder, terminalJobId, 1);
+    const terminalOffer = (await offers(terminalOrder))[0];
+    assert.ok(terminalOffer);
+    assert.equal(await acceptDispatchOffer(terminalOffer.id, terminalRider), "ACCEPTED");
+
+    let failedJobRemoved = false;
+    const failedJob = {
+      id: terminalJobId,
+      data: { outboxId, orderId: terminalOrder },
+      attemptsMade: DISPATCH_JOB_ATTEMPTS,
+      failedReason: "Terminal dispatch failure after configured retries",
+      stacktrace: ["test failure stack"],
+      remove: async () => { failedJobRemoved = true; }
+    };
+    await Promise.all([
+      persistTerminalDispatchJobFailure(failedJob),
+      persistTerminalDispatchJobFailure(failedJob)
+    ]);
+
+    const failure = {
+      jobId: terminalJobId,
+      outboxId,
+      orderId: terminalOrder,
+      attempts: DISPATCH_JOB_ATTEMPTS,
+      reason: "Terminal dispatch failure after configured retries",
+      stack: "test failure stack"
+    };
+
+    const terminalRecord = await appPool.query(
+      `SELECT attempts, failure_reason, failure_stack, outbox_id, order_id, failed_at
+       FROM dispatch_job_failures WHERE job_id=$1`,
+      [terminalJobId]
+    );
+    assert.equal(terminalRecord.rowCount, 1);
+    assert.equal(terminalRecord.rows[0].attempts, DISPATCH_JOB_ATTEMPTS);
+    assert.equal(terminalRecord.rows[0].failure_reason, failure.reason);
+    assert.equal(terminalRecord.rows[0].failure_stack, failure.stack);
+    assert.equal(terminalRecord.rows[0].outbox_id, outboxId);
+    assert.equal(terminalRecord.rows[0].order_id, terminalOrder);
+    assert.ok(terminalRecord.rows[0].failed_at);
+    assert.equal(failedJobRemoved, true);
+    assert.equal((await appPool.query(
+      "SELECT status FROM dispatch_outbox WHERE id=$1", [outboxId]
+    )).rows[0].status, "FAILED");
+
+    assert.equal(
+      (await processDispatch(terminalOrder, terminalJobId, DISPATCH_JOB_ATTEMPTS)).result,
+      "SKIPPED"
+    );
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'",
+      [terminalOrder]
+    )).rows[0].count), 1);
   } finally {
     try {
       if (appPool) await appPool.end();
