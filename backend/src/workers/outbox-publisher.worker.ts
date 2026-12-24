@@ -1,3 +1,4 @@
+      isPublishing = true;
 
       try {
         await publishPendingOutboxEvents();
