@@ -19,6 +19,8 @@ export const getDispatchState = async (
           AND d.expires_at > CURRENT_TIMESTAMP
       ) AS pending_offers,
 
+    FROM orders o
+    LEFT JOIN dispatch_offers d
       ON d.order_id = o.id
 
     WHERE o.id = $1
