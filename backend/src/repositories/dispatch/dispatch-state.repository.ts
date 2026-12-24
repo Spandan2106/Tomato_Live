@@ -12,4 +12,5 @@ export const getDispatchState = async (
   const result = await pool.query(
     `
     SELECT
+      o.status AS order_status,
 };
