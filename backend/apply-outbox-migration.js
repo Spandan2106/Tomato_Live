@@ -24,6 +24,22 @@ async function main() {
     }
 
     const migrationPath = path.join(
+      __dirname,
+      "database",
+      "migrations",
+      "003_dispatch_outbox.sql"
+    );
+
+    const sql = fs.readFileSync(migrationPath, "utf8");
+
+    await client.query(sql);
+    await client.query("COMMIT");
+
+    console.log("Migration 003 applied successfully.");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
     client.release();
   }
 }
