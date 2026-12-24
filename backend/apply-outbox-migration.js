@@ -23,6 +23,7 @@ async function main() {
       return;
     }
 
+    client.release();
   }
 }
 
