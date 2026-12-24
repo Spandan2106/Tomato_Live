@@ -15,4 +15,5 @@ export const getDispatchState = async (
       o.status AS order_status,
 
       COUNT(*) FILTER (
+        WHERE d.status = 'PENDING'
 };
