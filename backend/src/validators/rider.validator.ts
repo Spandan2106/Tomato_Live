@@ -75,3 +75,4 @@ export const validateRiderAvailability = (
   }
 
   const input = body as Record<string, unknown>;
+
