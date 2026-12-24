@@ -14,4 +14,5 @@ export const getDispatchState = async (
     SELECT
       o.status AS order_status,
 
+      COUNT(*) FILTER (
 };
