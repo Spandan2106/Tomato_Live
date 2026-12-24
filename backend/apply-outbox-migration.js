@@ -22,6 +22,7 @@ async function main() {
       await client.query("ROLLBACK");
       return;
     }
+
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
