@@ -1,3 +1,4 @@
+}
 
 main()
   .catch((error) => {
