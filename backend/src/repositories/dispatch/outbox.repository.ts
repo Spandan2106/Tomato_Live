@@ -6,3 +6,4 @@ export interface OutboxEvent {
   event_type: string;
   attempts: number;
 }
+
