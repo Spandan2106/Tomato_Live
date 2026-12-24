@@ -13,3 +13,4 @@ export async function claimPendingOutboxEvents(
   const result = await pool.query<OutboxEvent>(
     `
     WITH claimed AS (
+      SELECT id
