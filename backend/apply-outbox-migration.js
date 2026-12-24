@@ -17,6 +17,7 @@ async function main() {
       "SELECT to_regclass('public.dispatch_outbox') AS table_name"
     );
 
+    if (check.rows[0].table_name) {
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
