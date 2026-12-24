@@ -71,3 +71,4 @@ export const validateRiderAvailability = (
   | { success: true; data: UpdateRiderAvailabilityInput }
   | { success: false; message: string } => {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { success: false, message: "Invalid request body" };
