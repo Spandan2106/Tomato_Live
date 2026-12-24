@@ -1,3 +1,4 @@
+  isRunning = false;
 
   while (isPublishing) {
     await sleep(100);
