@@ -1,3 +1,4 @@
+
 CREATE UNIQUE INDEX dispatch_outbox_order_created_uidx
 ON dispatch_outbox(order_id)
 WHERE event_type = 'ORDER_CREATED';
