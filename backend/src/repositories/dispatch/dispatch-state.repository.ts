@@ -19,6 +19,7 @@ export const getDispatchState = async (
           AND d.expires_at > CURRENT_TIMESTAMP
       ) AS pending_offers,
 
+    WHERE o.id = $1
 
     GROUP BY o.id, o.status
     `,
