@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+      console.error(`Failed to publish outbox event ${event.id}:`, message);
 
       try {
         await scheduleOutboxRetry(event.id, 5000, message.slice(0, 2000));
