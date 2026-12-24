@@ -16,3 +16,4 @@ export async function claimPendingOutboxEvents(
       SELECT id
       FROM dispatch_outbox
       WHERE status = 'PENDING'
+}
