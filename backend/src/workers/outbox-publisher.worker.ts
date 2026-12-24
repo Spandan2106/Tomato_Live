@@ -1,3 +1,4 @@
+import dispatchQueue from "../queues/dispatch.queue";
 
 const POLL_INTERVAL_MS = 2000;
 
