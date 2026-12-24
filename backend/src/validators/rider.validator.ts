@@ -67,3 +67,4 @@ export const validateRiderLocation = (
 
 export const validateRiderAvailability = (
   body: unknown
+):
