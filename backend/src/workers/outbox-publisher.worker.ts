@@ -1,3 +1,4 @@
+        await publishPendingOutboxEvents();
       } catch (error) {
         console.error("Outbox publisher error:", error);
       } finally {
