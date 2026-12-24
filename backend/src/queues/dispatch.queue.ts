@@ -17,6 +17,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
         delay: 1000
       },
 
+      removeOnComplete: {
       }
     }
   }
