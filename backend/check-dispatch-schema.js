@@ -8,3 +8,4 @@ const pool = new Pool({
 async function main() {
   const result = await pool.query(`
     SELECT
+      to_regclass('public.dispatch_offers') AS dispatch_offers_table,
