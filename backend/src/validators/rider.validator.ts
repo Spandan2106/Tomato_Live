@@ -1,5 +1,6 @@
 
 import { UpdateRiderLocationInput } from "../types/riders/rider.types";
+} from "../types/riders/rider.types";
 
 export const validateRiderLocation = (
   body: unknown
