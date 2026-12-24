@@ -1,3 +1,4 @@
+const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 const runPublisher = async (): Promise<void> => {
