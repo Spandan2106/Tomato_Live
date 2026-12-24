@@ -11,4 +11,5 @@ export const getDispatchState = async (
 ): Promise<DispatchState> => {
   const result = await pool.query(
     `
+    SELECT
 };
