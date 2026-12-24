@@ -70,3 +70,122 @@ export const saveRiderLocation = async (
     client.release();
   }
 };
+
+// this function updates the availability status of a rider. It checks if the rider exists and if they have any active assignments before allowing the status change. If the rider does not exist, it returns "RIDER_NOT_FOUND". If the rider has active assignments, it returns "ACTIVE_ASSIGNMENT_EXISTS". If the update is successful, it returns "UPDATED".
+
+export type UpdateRiderAvailabilityResult =
+  | "UPDATED"
+  | "RIDER_NOT_FOUND"
+  | "ACTIVE_ASSIGNMENT_EXISTS";
+
+export const updateRiderAvailability = async (
+  riderId: string,
+  status: "AVAILABLE" | "OFFLINE"
+): Promise<UpdateRiderAvailabilityResult> => {
+  const client: PoolClient = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const riderResult = await client.query(
+      `SELECT id, current_load
+       FROM riders
+       WHERE id = $1
+       FOR UPDATE`,
+      [riderId]
+    );
+
+    if (riderResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return "RIDER_NOT_FOUND";
+    }
+
+    if (status === "OFFLINE") {
+      const activeAssignment = await client.query(
+        `SELECT id
+         FROM assignments
+         WHERE rider_id = $1
+           AND status = 'ACTIVE'
+         LIMIT 1`,
+        [riderId]
+      );
+
+      const currentLoad = Number(riderResult.rows[0].current_load);
+
+      if (activeAssignment.rowCount! > 0 || currentLoad > 0) {
+        await client.query("ROLLBACK");
+        return "ACTIVE_ASSIGNMENT_EXISTS";
+      }
+    }
+
+    await client.query(
+      `UPDATE riders
+       SET availability_status = $1,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [status, riderId]
+    );
+
+    await client.query("COMMIT");
+
+    return "UPDATED";
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+export type UpdateRiderCapacityResult =
+  | "UPDATED"
+  | "RIDER_NOT_FOUND"
+  | "CAPACITY_BELOW_CURRENT_LOAD";
+
+export const updateRiderCapacity = async (
+  riderId: string,
+  maxCapacity: number
+): Promise<UpdateRiderCapacityResult> => {
+  const client: PoolClient = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const riderResult = await client.query(
+      `SELECT current_load
+       FROM riders
+       WHERE id = $1
+       FOR UPDATE`,
+      [riderId]
+    );
+
+    if (riderResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return "RIDER_NOT_FOUND";
+    }
+
+    const currentLoad = Number(riderResult.rows[0].current_load);
+
+    if (maxCapacity < currentLoad) {
+      await client.query("ROLLBACK");
+      return "CAPACITY_BELOW_CURRENT_LOAD";
+    }
+
+    await client.query(
+      `UPDATE riders
+       SET max_capacity = $1,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [maxCapacity, riderId]
+    );
+
+    await client.query("COMMIT");
+
+    return "UPDATED";
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
