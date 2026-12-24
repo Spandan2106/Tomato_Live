@@ -64,3 +64,4 @@ export const validateRiderLocation = (
     data: { latitude, longitude, recordedAt }
   };
 };
+
