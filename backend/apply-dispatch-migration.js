@@ -7,6 +7,7 @@ const path = require("path");
       "database",
       "migrations",
       "002_dispatch_offers.sql"
+    );
 
     await client.query("BEGIN");
     await client.query(sql);
