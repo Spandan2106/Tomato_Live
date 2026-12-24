@@ -1,3 +1,4 @@
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 const runPublisher = async (): Promise<void> => {
   while (isRunning) {
