@@ -1,3 +1,4 @@
+ADD CONSTRAINT dispatch_outbox_event_type_check
 CHECK (event_type IN ('ORDER_CREATED', 'ORDER_REDISPATCH'));
 
 ALTER TABLE dispatch_outbox
