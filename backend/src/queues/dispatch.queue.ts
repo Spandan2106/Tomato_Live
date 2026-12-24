@@ -9,6 +9,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
   {
     connection: redisConnection,
 
+  }
 );
 
 export default dispatchQueue;
