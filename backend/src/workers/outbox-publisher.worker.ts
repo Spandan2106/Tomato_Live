@@ -1,3 +1,4 @@
+  }
 
   await dispatchQueue.close();
 
