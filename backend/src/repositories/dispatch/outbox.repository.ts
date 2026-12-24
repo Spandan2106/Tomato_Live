@@ -8,3 +8,4 @@ export interface OutboxEvent {
 }
 
 export async function claimPendingOutboxEvents(
+  batchSize: number
