@@ -4,6 +4,7 @@ export interface UpdateRiderLocationInput {
   recordedAt: string;
 }
 
+  status: RiderAvailabilityStatus;
 }
 
 export interface UpdateRiderCapacityInput {
