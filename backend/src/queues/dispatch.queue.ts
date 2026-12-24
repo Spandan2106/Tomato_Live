@@ -10,6 +10,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
     connection: redisConnection,
 
     defaultJobOptions: {
+      attempts: 5,
       }
     }
   }
