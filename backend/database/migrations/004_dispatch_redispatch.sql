@@ -1,3 +1,4 @@
+ALTER TABLE dispatch_outbox
 DROP CONSTRAINT IF EXISTS dispatch_outbox_event_type_check;
 
 ALTER TABLE dispatch_outbox
