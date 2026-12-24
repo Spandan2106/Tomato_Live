@@ -3,6 +3,7 @@
     await client.query(sql);
     await client.query("COMMIT");
 
+    console.log("Migration 002 applied successfully.");
     await client.query("ROLLBACK");
     throw error;
   } finally {
