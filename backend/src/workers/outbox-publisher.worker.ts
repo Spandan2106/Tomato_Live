@@ -1,3 +1,4 @@
+  while (isRunning) {
     if (!isPublishing) {
       isPublishing = true;
 
