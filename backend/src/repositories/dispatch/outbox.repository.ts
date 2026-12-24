@@ -11,3 +11,4 @@ export async function claimPendingOutboxEvents(
   batchSize: number
 ): Promise<OutboxEvent[]> {
   const result = await pool.query<OutboxEvent>(
+    `
