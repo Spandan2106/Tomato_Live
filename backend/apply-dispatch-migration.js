@@ -1,5 +1,6 @@
 
   try {
+    const migrationPath = path.join(
       __dirname,
 
     await client.query("BEGIN");
