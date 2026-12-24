@@ -1,1 +1,2 @@
+  })
   .finally(() => pool.end());
