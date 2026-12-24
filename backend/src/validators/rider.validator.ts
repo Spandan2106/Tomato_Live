@@ -76,3 +76,46 @@ export const validateRiderAvailability = (
 
   const input = body as Record<string, unknown>;
 
+  if (input.status !== "AVAILABLE" && input.status !== "OFFLINE") {
+    return {
+      success: false,
+      message: "Status must be AVAILABLE or OFFLINE"
+    };
+  }
+
+  return {
+    success: true,
+    data: { status: input.status }
+  };
+};
+
+export const validateRiderCapacity = (
+  body: unknown
+):
+  | { success: true; data: UpdateRiderCapacityInput }
+  | { success: false; message: string } => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { success: false, message: "Invalid request body" };
+  }
+
+  const input = body as Record<string, unknown>;
+  const maxCapacity = input.maxCapacity;
+
+  if (
+    typeof maxCapacity !== "number" ||
+    !Number.isFinite(maxCapacity) ||
+    maxCapacity <= 0 ||
+    maxCapacity > 999999999.999 ||
+    Math.round(maxCapacity * 1000) !== maxCapacity * 1000
+  ) {
+    return {
+      success: false,
+      message: "maxCapacity must be a positive number with at most 3 decimal places"
+    };
+  }
+
+  return {
+    success: true,
+    data: { maxCapacity }
+  };
+};
