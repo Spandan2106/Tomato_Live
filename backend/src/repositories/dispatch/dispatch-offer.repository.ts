@@ -128,5 +128,6 @@ export const markDispatchAttemptNoRider = async (
     [jobId, attemptNumber]
   );
 };
+
   return (result.rowCount ?? 0) > 0;
 };
