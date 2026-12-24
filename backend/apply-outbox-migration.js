@@ -18,6 +18,7 @@ async function main() {
     );
 
     if (check.rows[0].table_name) {
+      console.log("dispatch_outbox already exists. Skipping migration.");
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
