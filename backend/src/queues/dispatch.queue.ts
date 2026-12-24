@@ -6,4 +6,5 @@ export const DISPATCH_QUEUE_NAME = "tomato-dispatch";
 
 const dispatchQueue = new Queue<DispatchJobData>(
   DISPATCH_QUEUE_NAME,
+  {
 export default dispatchQueue;
