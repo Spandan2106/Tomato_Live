@@ -1,3 +1,4 @@
+process.on("SIGTERM", () => void shutdown());
 
 runPublisher().catch((error) => {
   console.error("Publisher process failed:", error);
