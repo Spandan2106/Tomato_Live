@@ -23,6 +23,7 @@ async function main() {
       return;
     }
 
+}
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
