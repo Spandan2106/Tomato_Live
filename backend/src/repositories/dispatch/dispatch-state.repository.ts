@@ -4,4 +4,5 @@ export interface DispatchState {
   orderStatus: string | null;
   pendingOffers: number;
   acceptedOffers: number;
+}
 };
