@@ -18,4 +18,5 @@ export const getDispatchState = async (
         WHERE d.status = 'PENDING'
           AND d.expires_at > CURRENT_TIMESTAMP
       ) AS pending_offers,
+
 };
