@@ -1,3 +1,4 @@
+const runPublisher = async (): Promise<void> => {
   while (isRunning) {
     if (!isPublishing) {
       isPublishing = true;
