@@ -13,6 +13,7 @@ async function main() {
   try {
     await client.query("BEGIN");
 
+    const check = await client.query(
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
