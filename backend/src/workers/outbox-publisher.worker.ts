@@ -1,3 +1,4 @@
+    if (!isPublishing) {
       isPublishing = true;
 
       try {
