@@ -2,6 +2,7 @@ import dispatchQueue from "../../queues/dispatch.queue";
 import {
   claimPendingOutboxEvents,
   markOutboxEventPublished,
+      const message =
         error instanceof Error ? error.message : "Unknown publishing error";
 
       console.error(`Failed to publish outbox event ${event.id}:`, message);
