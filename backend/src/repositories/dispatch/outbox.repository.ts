@@ -14,3 +14,4 @@ export async function claimPendingOutboxEvents(
     `
     WITH claimed AS (
       SELECT id
+      FROM dispatch_outbox
