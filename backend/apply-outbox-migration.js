@@ -15,6 +15,7 @@ async function main() {
 
     const check = await client.query(
       "SELECT to_regclass('public.dispatch_outbox') AS table_name"
+    );
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
