@@ -3,4 +3,5 @@ export interface UpdateRiderLocationInput {
   longitude: number;
   recordedAt: string;
 }
+  maxCapacity: number;
 }
