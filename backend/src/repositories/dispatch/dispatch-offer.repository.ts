@@ -129,5 +129,7 @@ export const markDispatchAttemptNoRider = async (
   );
 };
 
+  );
+
   return (result.rowCount ?? 0) > 0;
 };
