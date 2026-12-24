@@ -1,5 +1,6 @@
 
 import pool from "../../config/database";
+import { PoolClient } from "pg";
 
 export interface EligibleRider {
   rider_id: string;
@@ -8,9 +9,10 @@ export interface EligibleRider {
 
 export const findEligibleRiders = async (
   orderId: string,
-  limit: number = 5
+  limit: number = 5,
+  client?: PoolClient
 ): Promise<EligibleRider[]> => {
-  const result = await pool.query(
+  const result = await (client ?? pool).query(
     `
     SELECT
       r.id AS rider_id,
@@ -59,7 +61,7 @@ export const findEligibleRiders = async (
           AND offer.status IN ('PENDING', 'ACCEPTED')
       )
 
-    ORDER BY distance_km ASC
+    ORDER BY distance_km ASC, r.id ASC
     LIMIT $2
     `,
     [orderId, limit]

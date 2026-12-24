@@ -3,11 +3,9 @@ import "dotenv/config";
 
 import { Worker, Job } from "bullmq";
 import redisConnection from "../config/redis";
-import { DISPATCH_QUEUE_NAME } from "../queues/dispatch.queue";
+import { DISPATCH_QUEUE_NAME } from "../queues/dispatch-name";
+import pool from "../config/database";
 import type { DispatchJobData } from "../types/dispatch/dispatch.types";
-import {
-  prepareOrderForDispatch
-} from "../repositories/dispatch/dispatch.repository";
 import { dispatchOrder } from "../services/dispatch/dispatch-order.service";
 
 const dispatchWorker = new Worker<DispatchJobData>(
@@ -24,20 +22,6 @@ const dispatchWorker = new Worker<DispatchJobData>(
 
     console.log(`Processing order ${orderId}`);
 
-    const preparation = await prepareOrderForDispatch(
-      orderId,
-      jobId,
-      attemptNumber
-    );
-
-    if (preparation === "ORDER_NOT_FOUND") {
-      throw new Error(`Order not found: ${orderId}`);
-    }
-
-    if (preparation === "SKIPPED") {
-      return { orderId, result: "SKIPPED" };
-    }
-
     const dispatchResult = await dispatchOrder(
       orderId,
       jobId,
@@ -46,10 +30,7 @@ const dispatchWorker = new Worker<DispatchJobData>(
 
     return {
       orderId,
-      result:
-        dispatchResult.offerCount > 0
-          ? "OFFERS_CREATED"
-          : "NO_RIDER",
+      result: dispatchResult.result,
       offerCount: dispatchResult.offerCount
     };
   },
@@ -72,6 +53,7 @@ const shutdown = async (): Promise<void> => {
 
   await dispatchWorker.close();
   await redisConnection.quit();
+  await pool.end();
 
   process.exit(0);
 };

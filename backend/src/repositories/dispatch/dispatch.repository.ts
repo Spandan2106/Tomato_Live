@@ -1,68 +1,105 @@
-
 import { PoolClient } from "pg";
 import pool from "../../config/database";
+import { findEligibleRiders } from "./rider-candidate.repository";
+import { scheduleRedispatch } from "./redispatch.repository";
 
-export type PrepareDispatchResult =
-  | "PREPARED"
-  | "ORDER_NOT_FOUND"
-  | "SKIPPED";
+export type DispatchResult =
+  | { result: "SKIPPED" | "NO_RIDER"; offerCount: 0 }
+  | { result: "OFFERS_CREATED"; offerCount: number };
 
-export const prepareOrderForDispatch = async (
+// The order lock serializes dispatch, acceptance and expiration. Rider locks
+// are acquired in UUID order before inserting offers.
+export const processDispatch = async (
   orderId: string,
   jobId: string,
   attemptNumber: number
-): Promise<PrepareDispatchResult> => {
+): Promise<DispatchResult> => {
   const client: PoolClient = await pool.connect();
-
   try {
     await client.query("BEGIN");
-
     const orderResult = await client.query(
-      `SELECT id, status
-       FROM orders
-       WHERE id = $1
-       FOR UPDATE`,
+      "SELECT status, required_capacity FROM orders WHERE id = $1 FOR UPDATE",
       [orderId]
     );
-
-    if (orderResult.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return "ORDER_NOT_FOUND";
+    const order = orderResult.rows[0];
+    if (!order || !["CREATED", "READY_FOR_DISPATCH"].includes(order.status)) {
+      await client.query("COMMIT");
+      return { result: "SKIPPED", offerCount: 0 };
     }
 
-    const order = orderResult.rows[0];
-
-    if (order.status !== "CREATED" &&
-        order.status !== "READY_FOR_DISPATCH") {
-      await client.query("ROLLBACK");
-      return "SKIPPED";
+    const existing = await client.query(
+      `SELECT 1 FROM dispatch_offers WHERE order_id = $1 AND status = 'PENDING'
+       UNION ALL
+       SELECT 1 FROM dispatch_attempts WHERE order_id = $1 AND job_id = $2
+       LIMIT 1`,
+      [orderId, jobId]
+    );
+    if (existing.rowCount) {
+      await client.query("COMMIT");
+      return { result: "SKIPPED", offerCount: 0 };
     }
 
     if (order.status === "CREATED") {
       await client.query(
-        `UPDATE orders
-         SET status = 'READY_FOR_DISPATCH',
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
+        "UPDATE orders SET status = 'READY_FOR_DISPATCH' WHERE id = $1",
         [orderId]
       );
     }
 
+    // Interrupted older implementations may have left attempts without offers.
     await client.query(
-      `INSERT INTO dispatch_attempts (
-         order_id,
-         job_id,
-         attempt_number,
-         status
-       )
-       VALUES ($1, $2, $3, 'STARTED')
-       ON CONFLICT (job_id, attempt_number) DO NOTHING`,
+      `UPDATE dispatch_attempts SET status = 'FAILED', completed_at = CURRENT_TIMESTAMP,
+       reason = 'Processing interrupted before offers were created'
+       WHERE order_id = $1 AND status = 'STARTED'`,
+      [orderId]
+    );
+    const attempt = await client.query(
+      `INSERT INTO dispatch_attempts (order_id, job_id, attempt_number, status)
+       VALUES ($1, $2, $3, 'STARTED') RETURNING id`,
       [orderId, jobId, attemptNumber]
     );
 
-    await client.query("COMMIT");
+    const candidates = await findEligibleRiders(orderId, 5, client);
+    const ids = candidates.map(candidate => candidate.rider_id);
+    let eligible = new Set<string>();
+    if (ids.length) {
+      const locked = await client.query<{ id: string }>(
+        `SELECT id FROM riders WHERE id = ANY($1::uuid[])
+         AND availability_status = 'AVAILABLE'
+         AND latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
+         AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes'
+         AND current_load + $2::numeric <= max_capacity
+         ORDER BY id FOR UPDATE`,
+        [ids, order.required_capacity]
+      );
+      eligible = new Set(locked.rows.map(row => row.id));
+    }
 
-    return "PREPARED";
+    let offerCount = 0;
+    for (const id of ids) {
+      if (!eligible.has(id)) continue;
+      await client.query(
+        `INSERT INTO dispatch_offers (order_id, rider_id, expires_at)
+         VALUES ($1, $2, clock_timestamp() + INTERVAL '30 seconds')`,
+        [orderId, id]
+      );
+      offerCount++;
+    }
+    if (!offerCount) {
+      await client.query(
+        `UPDATE dispatch_attempts SET status = 'NO_RIDER',
+         reason = 'No eligible rider available', completed_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [attempt.rows[0].id]
+      );
+      const scheduled = await scheduleRedispatch(client, orderId, `no-rider-${jobId}`, 30);
+      if (!scheduled) console.warn(`Automatic redispatch stopped for ${orderId}: limit reached or round already scheduled`);
+    }
+    // STARTED means the offer round is awaiting a rider response.
+    await client.query("COMMIT");
+    return offerCount
+      ? { result: "OFFERS_CREATED", offerCount }
+      : { result: "NO_RIDER", offerCount: 0 };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

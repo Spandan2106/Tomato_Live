@@ -1,13 +1,22 @@
 import { Queue } from "bullmq";
-import redisConnection from "../config/redis";
+import IORedis from "ioredis";
+import { DISPATCH_QUEUE_NAME } from "./dispatch-name";
 import type { DispatchJobData } from "../types/dispatch/dispatch.types";
 
-export const DISPATCH_QUEUE_NAME = "tomato-dispatch";
+const redisUrl = process.env.REDIS_URL;
+if (!redisUrl) throw new Error("REDIS_URL is not configured");
+
+// Producers must fail promptly so the outbox can retry later.
+export const producerConnection = new IORedis(redisUrl, {
+  maxRetriesPerRequest: 1,
+  enableOfflineQueue: false
+});
+producerConnection.on("error", () => console.error("Dispatch producer connection error"));
 
 const dispatchQueue = new Queue<DispatchJobData>(
   DISPATCH_QUEUE_NAME,
   {
-    connection: redisConnection,
+    connection: producerConnection,
 
     defaultJobOptions: {
       attempts: 5,

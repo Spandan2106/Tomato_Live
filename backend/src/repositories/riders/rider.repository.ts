@@ -76,6 +76,7 @@ export const saveRiderLocation = async (
 export type UpdateRiderAvailabilityResult =
   | "UPDATED"
   | "RIDER_NOT_FOUND"
+  | "CAPACITY_FULL"
   | "ACTIVE_ASSIGNMENT_EXISTS";
 
 export const updateRiderAvailability = async (
@@ -88,7 +89,7 @@ export const updateRiderAvailability = async (
     await client.query("BEGIN");
 
     const riderResult = await client.query(
-      `SELECT id, current_load
+      `SELECT id, current_load, max_capacity
        FROM riders
        WHERE id = $1
        FOR UPDATE`,
@@ -98,6 +99,12 @@ export const updateRiderAvailability = async (
     if (riderResult.rowCount === 0) {
       await client.query("ROLLBACK");
       return "RIDER_NOT_FOUND";
+    }
+
+    if (status === "AVAILABLE" &&
+        Number(riderResult.rows[0].current_load) >= Number(riderResult.rows[0].max_capacity)) {
+      await client.query("ROLLBACK");
+      return "CAPACITY_FULL";
     }
 
     if (status === "OFFLINE") {
@@ -174,6 +181,10 @@ export const updateRiderCapacity = async (
     await client.query(
       `UPDATE riders
        SET max_capacity = $1,
+           availability_status = CASE
+             WHEN availability_status = 'BUSY' AND current_load < $1 THEN 'AVAILABLE'
+             WHEN availability_status = 'AVAILABLE' AND current_load >= $1 THEN 'BUSY'
+             ELSE availability_status END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2`,
       [maxCapacity, riderId]

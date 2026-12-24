@@ -104,6 +104,13 @@ export const updateRiderAvailabilityController = async (
       });
     }
 
+    if (result === "CAPACITY_FULL") {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot become available while capacity is full"
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "Rider availability updated successfully",

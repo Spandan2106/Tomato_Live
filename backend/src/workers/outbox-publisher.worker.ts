@@ -1,7 +1,8 @@
 import "dotenv/config";
 
 import { publishPendingOutboxEvents } from "../services/dispatch/outbox-publisher.service";
-import dispatchQueue from "../queues/dispatch.queue";
+import dispatchQueue, { producerConnection } from "../queues/dispatch.queue";
+import pool from "../config/database";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -39,6 +40,8 @@ const shutdown = async (): Promise<void> => {
   }
 
   await dispatchQueue.close();
+  producerConnection.disconnect();
+  await pool.end();
 
   console.log("Outbox publisher stopped.");
   process.exit(0);

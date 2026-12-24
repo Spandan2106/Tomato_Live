@@ -10,8 +10,15 @@ export const publishPendingOutboxEvents = async (): Promise<void> => {
 
   for (const event of events) {
     try {
+      if (
+        event.event_type !== "ORDER_CREATED" &&
+        event.event_type !== "ORDER_REDISPATCH"
+      ) {
+        throw new Error(`Unsupported event type: ${event.event_type}`);
+      }
+
       await dispatchQueue.add(
-        "ORDER_CREATED",
+        event.event_type,
         {
           outboxId: event.id,
           orderId: event.order_id
@@ -21,17 +28,23 @@ export const publishPendingOutboxEvents = async (): Promise<void> => {
         }
       );
 
-      await markOutboxEventPublished(event.id);
+      await markOutboxEventPublished(event.id, event.attempts);
 
-      console.log(`Outbox event published: ${event.id}`);
+      console.log(
+        `Outbox event published: ${event.event_type} | ${event.id}`
+      );
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Unknown publishing error";
 
-      console.error(`Failed to publish outbox event ${event.id}:`, message);
+      console.error(
+        `Failed to publish outbox event ${event.id}:`,
+        message
+      );
 
       try {
-        await scheduleOutboxRetry(event.id, 5000, message.slice(0, 2000));
+        const delay = Math.min(60000, 1000 * 2 ** Math.min(event.attempts, 6));
+        await scheduleOutboxRetry(event.id, delay, message, event.attempts);
       } catch (retryError) {
         console.error(
           `Failed to schedule retry for ${event.id}:`,

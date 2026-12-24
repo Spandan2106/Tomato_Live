@@ -40,7 +40,8 @@ export async function claimPendingOutboxEvents(
 }
 
 export async function markOutboxEventPublished(
-  outboxId: string
+  outboxId: string,
+  claimAttempt: number
 ): Promise<void> {
   await pool.query(
     `
@@ -49,17 +50,18 @@ export async function markOutboxEventPublished(
       status = 'PUBLISHED',
       published_at = CURRENT_TIMESTAMP,
       last_error = NULL
-    WHERE id = $1
+    WHERE id = $1 AND attempts = $2
       AND status = 'PENDING'
     `,
-    [outboxId]
+    [outboxId, claimAttempt]
   );
 }
 
 export async function scheduleOutboxRetry(
   outboxId: string,
   retryDelayMs: number,
-  errorMessage: string
+  errorMessage: string,
+  claimAttempt: number
 ): Promise<void> {
   await pool.query(
     `
@@ -67,9 +69,9 @@ export async function scheduleOutboxRetry(
     SET
       available_at = CURRENT_TIMESTAMP + ($2 * INTERVAL '1 millisecond'),
       last_error = $3
-    WHERE id = $1
+    WHERE id = $1 AND attempts = $4
       AND status = 'PENDING'
     `,
-    [outboxId, retryDelayMs, errorMessage.slice(0, 2000)]
+    [outboxId, retryDelayMs, errorMessage.slice(0, 2000), claimAttempt]
   );
 }

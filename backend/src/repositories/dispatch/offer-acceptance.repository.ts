@@ -52,8 +52,9 @@ export const acceptDispatchOffer = async (
 
     // Lock the rider to protect capacity against concurrent updates.
     const riderResult = await client.query(
-      `SELECT id, availability_status, current_load,
-              max_capacity, last_location_at
+      `SELECT id, availability_status, current_load, max_capacity,
+              (latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
+               AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes') AS location_fresh
        FROM riders
        WHERE id = $1
        FOR UPDATE`,
@@ -68,7 +69,7 @@ export const acceptDispatchOffer = async (
     const rider = riderResult.rows[0];
 
     const offerResult = await client.query(
-      `SELECT id, status, expires_at
+      `SELECT id, status, expires_at <= clock_timestamp() AS expired
        FROM dispatch_offers
        WHERE id = $1
          AND order_id = $2
@@ -89,16 +90,9 @@ export const acceptDispatchOffer = async (
       return "OFFER_ALREADY_PROCESSED";
     }
 
-    if (new Date(offer.expires_at).getTime() <= Date.now()) {
-      await client.query(
-        `UPDATE dispatch_offers
-         SET status = 'EXPIRED',
-             responded_at = CURRENT_TIMESTAMP
-         WHERE id = $1`,
-        [offerId]
-      );
-
-      await client.query("COMMIT");
+    if (offer.expired) {
+      // Leave expiration and redispatch to the expiration transaction.
+      await client.query("ROLLBACK");
       return "OFFER_EXPIRED";
     }
 
@@ -109,9 +103,7 @@ export const acceptDispatchOffer = async (
 
     if (
       rider.availability_status !== "AVAILABLE" ||
-      !rider.last_location_at ||
-      new Date(rider.last_location_at).getTime() <
-        Date.now() - 5 * 60 * 1000
+      !rider.location_fresh
     ) {
       await client.query("ROLLBACK");
       return "RIDER_NOT_AVAILABLE";

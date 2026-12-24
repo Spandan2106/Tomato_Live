@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test:dispatch": "node --require tsx/cjs --test tests/dispatch.integration.cjs",
     "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts",
     "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts",
     "worker:expiration": "tsx watch src/workers/offer-expiration.worker.ts"
