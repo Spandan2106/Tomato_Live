@@ -1,3 +1,4 @@
+
       try {
         await publishPendingOutboxEvents();
       } catch (error) {
