@@ -7,3 +7,4 @@ const pool = new Pool({
 
 async function main() {
   const result = await pool.query(`
+    SELECT
