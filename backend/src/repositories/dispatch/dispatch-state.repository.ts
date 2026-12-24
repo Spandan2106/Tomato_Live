@@ -19,6 +19,15 @@ export const getDispatchState = async (
           AND d.expires_at > CURRENT_TIMESTAMP
       ) AS pending_offers,
 
+    [orderId]
+  );
+
+  if (result.rowCount === 0) {
+    return {
+      orderStatus: null,
+      pendingOffers: 0,
+      acceptedOffers: 0
+    };
   }
 
   const row = result.rows[0];
