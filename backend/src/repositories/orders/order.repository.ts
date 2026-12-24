@@ -120,6 +120,22 @@ export const createOrderTransaction = async (
       );
     }
 
+    // Save the dispatch event in the same transaction as the order.
+    await client.query(
+      `INSERT INTO dispatch_outbox (
+         order_id,
+         event_type,
+         payload
+       )
+       VALUES ($1, 'ORDER_CREATED', $2::jsonb)`,
+      [
+        order.id,
+        JSON.stringify({
+          orderId: order.id
+        })
+      ]
+    );
+
     const response: OrderResponse = {
       success: true,
       message: "Order created successfully",
@@ -142,6 +158,7 @@ export const createOrderTransaction = async (
       [order.id, JSON.stringify(response), customerId, idempotencyKey]
     );
 
+    // Commit order, items, idempotency record, and outbox event together.
     await client.query("COMMIT");
 
     return { type: "CREATED", response };
