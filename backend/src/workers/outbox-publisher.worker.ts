@@ -1,3 +1,4 @@
+  console.log("Shutting down outbox publisher...");
 
   isRunning = false;
 
