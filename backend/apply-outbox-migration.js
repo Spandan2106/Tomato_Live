@@ -23,6 +23,7 @@ async function main() {
       return;
     }
 
+    const migrationPath = path.join(
     client.release();
   }
 }
