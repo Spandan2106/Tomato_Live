@@ -11,6 +11,8 @@ const dispatchQueue = new Queue<DispatchJobData>(
 
     defaultJobOptions: {
       attempts: 5,
+
+      backoff: {
       }
     }
   }
