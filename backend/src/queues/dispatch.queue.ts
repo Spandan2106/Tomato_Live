@@ -16,6 +16,7 @@ const dispatchQueue = new Queue<DispatchJobData>(
         type: "exponential",
         delay: 1000
       },
+
       }
     }
   }
