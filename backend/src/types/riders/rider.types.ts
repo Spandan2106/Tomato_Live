@@ -4,6 +4,7 @@ export interface UpdateRiderLocationInput {
   recordedAt: string;
 }
 
+}
 
 export interface UpdateRiderCapacityInput {
   maxCapacity: number;
