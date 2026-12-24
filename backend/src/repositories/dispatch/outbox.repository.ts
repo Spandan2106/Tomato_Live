@@ -4,3 +4,4 @@ export interface OutboxEvent {
   id: string;
   order_id: string;
   event_type: string;
+  attempts: number;
