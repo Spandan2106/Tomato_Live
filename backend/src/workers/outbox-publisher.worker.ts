@@ -1,3 +1,4 @@
+const shutdown = async (): Promise<void> => {
   console.log("Shutting down outbox publisher...");
 
   isRunning = false;
