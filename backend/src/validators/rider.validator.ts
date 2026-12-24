@@ -65,3 +65,4 @@ export const validateRiderLocation = (
   };
 };
 
+export const validateRiderAvailability = (
