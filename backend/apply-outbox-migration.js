@@ -4,6 +4,7 @@ const path = require("path");
 const { Pool } = require("pg");
 
 const pool = new Pool({
+  connectionString: process.env.DATABASE_URL
 main()
   .catch((error) => {
     console.error("Migration failed:", error.message);
