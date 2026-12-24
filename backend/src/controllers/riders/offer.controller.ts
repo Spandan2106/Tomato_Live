@@ -1,4 +1,6 @@
 
+  } catch (error) {
+    console.error("Offer acceptance error:", error);
 
     return res.status(500).json({
       success: false,
