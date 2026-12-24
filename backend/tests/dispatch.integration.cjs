@@ -3,19 +3,35 @@ const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { readFileSync, readdirSync } = require("node:fs");
 const path = require("node:path");
-const { Pool } = require("pg");
+const { Client, Pool } = require("pg");
 
 test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
   skip: !process.env.TEST_DATABASE_URL && "Set TEST_DATABASE_URL to a disposable PostgreSQL database"
 }, async () => {
   const url = process.env.TEST_DATABASE_URL;
-  const admin = new Pool({ connectionString: url });
   const schema = "dispatch_test_" + randomUUID().replaceAll("-", "");
+  let isolatedUrl;
+  try {
+    isolatedUrl = new URL(url);
+  } catch {
+    throw new Error("TEST_DATABASE_URL must be a PostgreSQL URL");
+  }
+  if (!["postgres:", "postgresql:"].includes(isolatedUrl.protocol)) {
+    throw new Error("TEST_DATABASE_URL must be a PostgreSQL URL");
+  }
+  const options = `-c search_path=${schema},public`;
+  isolatedUrl.searchParams.set("options", options);
+  // Verify pg will send the intended startup options without connecting.
+  const probe = new Client({ connectionString: isolatedUrl.toString() });
+  assert.equal(probe.getStartupConf().options, options);
+  const admin = new Pool({ connectionString: url });
   let client;
   let appPool;
+  let schemaCreated = false;
   try {
     client = await admin.connect();
     await client.query(`CREATE SCHEMA "${schema}"`);
+    schemaCreated = true;
     await client.query(`SET search_path TO "${schema}", public`);
     const dir = path.join(__dirname, "../database/migrations");
     for (const file of readdirSync(dir).filter(f => f.endsWith(".sql")).sort()) {
@@ -23,8 +39,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
         .replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", "");
       await client.query(sql);
     }
-    process.env.DATABASE_URL = url;
-    process.env.PGOPTIONS = `-c search_path=${schema},public`;
+    process.env.DATABASE_URL = isolatedUrl.toString();
     appPool = require("../src/config/database").default;
     const { processDispatch } = require("../src/repositories/dispatch/dispatch.repository");
     const { acceptDispatchOffer } = require("../src/repositories/dispatch/offer-acceptance.repository");
@@ -32,6 +47,15 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const { createOrderTransaction } = require("../src/repositories/orders/order.repository");
     const checkSchema = await appPool.query("SELECT current_schema() AS name");
     assert.equal(checkSchema.rows[0].name, schema);
+    // Fail before application writes if any expected table would resolve to public.
+    const tables = await appPool.query(
+      "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = $1", [schema]
+    );
+    const present = new Set(tables.rows.map(row => row.tablename));
+    for (const name of ["users", "riders", "orders", "order_items", "assignments",
+      "dispatch_attempts", "dispatch_offers", "dispatch_outbox", "idempotency_keys"]) {
+      assert.ok(present.has(name), `Missing isolated table: ${name}`);
+    }
 
     const user = async role => (await appPool.query(
       "INSERT INTO users(name,email,role) VALUES ('Test',$1,$2) RETURNING id",
@@ -106,11 +130,21 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     assert.equal(Number(rounds.rows[0].count), 5);
     assert.equal((await appPool.query("SELECT status FROM orders WHERE id=$1", [c])).rows[0].status, "READY_FOR_DISPATCH");
   } finally {
-    if (appPool) await appPool.end();
-    if (client) {
-      try { await client.query("ROLLBACK"); await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); }
-      finally { client.release(); }
+    try {
+      if (appPool) await appPool.end();
+    } finally {
+      try {
+        if (client) {
+          try {
+            await client.query("ROLLBACK");
+            if (schemaCreated) await client.query(`DROP SCHEMA "${schema}" CASCADE`);
+          } finally {
+            client.release();
+          }
+        }
+      } finally {
+        await admin.end();
+      }
     }
-    await admin.end();
   }
 });
