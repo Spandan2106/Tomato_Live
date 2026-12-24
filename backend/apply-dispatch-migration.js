@@ -4,6 +4,7 @@
     await client.query("COMMIT");
 
     console.log("Migration 002 applied successfully.");
+  } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
