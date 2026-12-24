@@ -1,3 +1,4 @@
+      } catch (error) {
         console.error("Outbox publisher error:", error);
       } finally {
         isPublishing = false;
