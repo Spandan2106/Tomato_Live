@@ -69,3 +69,4 @@ export const validateRiderAvailability = (
   body: unknown
 ):
   | { success: true; data: UpdateRiderAvailabilityInput }
+  | { success: false; message: string } => {
