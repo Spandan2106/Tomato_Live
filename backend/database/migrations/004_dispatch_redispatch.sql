@@ -1,3 +1,4 @@
+
 CREATE UNIQUE INDEX dispatch_outbox_redispatch_round_uidx
 ON dispatch_outbox(order_id, (payload->>'roundKey'))
 WHERE event_type = 'ORDER_REDISPATCH';
