@@ -1,5 +1,6 @@
 
     await client.query("BEGIN");
+    await client.query(sql);
     await client.query("ROLLBACK");
     throw error;
   } finally {
