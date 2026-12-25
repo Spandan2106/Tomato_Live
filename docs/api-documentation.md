@@ -179,6 +179,7 @@ by another customer. A non-customer role receives `403`.
 
 Browser `EventSource` cannot set a Bearer header. Use a fetch-based streaming
 client; do not put access tokens in the URL.
+the first event is a current snapshot.
 
 Response content type:
 
