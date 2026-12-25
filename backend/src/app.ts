@@ -17,6 +17,7 @@ app.use(cors());
 // Request body parsing
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 
 // Health check routes
 app.get("/health", (req, res) => {
