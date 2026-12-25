@@ -55,6 +55,7 @@ interface TrackingSubscriber {
   maxDuration?: NodeJS.Timeout;
   blocked: boolean;
   pendingData?: string;
+  terminalData?: string;
   closed: boolean;
   onClose: () => void;
   onError: () => void;
