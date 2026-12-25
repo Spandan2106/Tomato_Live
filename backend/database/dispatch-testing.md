@@ -36,4 +36,5 @@ SELECT r.id, r.current_load, r.max_capacity, r.availability_status
 SELECT job_id, attempt_number, status, reason, completed_at FROM dispatch_attempts
  WHERE order_id = '<order-id>' ORDER BY started_at;
 ```
+themselves as skipped when `TEST_DATABASE_URL` is unset. Do not set it to the
 main `tomato_live` database.
