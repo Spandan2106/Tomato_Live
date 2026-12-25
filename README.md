@@ -15,7 +15,6 @@ Tomato Live is designed around the following core workflow:
 
 
 - Backend: Node.js + Express
-- Containers: Docker and Docker Compose
 - Load testing: k6
 
 The implementation language and specific library versions will be recorded when the backend is initialized. PostgreSQL remains the source of truth for orders and assignments. Redis is an optimization and must not independently decide or permanently own an assignment.
