@@ -26,7 +26,6 @@
 
 ### `POST /api/v1/auth/register`
 
-Registers a `CUSTOMER` or `RIDER`. Rider registration also requires positive
 `maxCapacity`. Passwords must contain at least eight characters.
 
 ### `POST /api/v1/auth/login`
