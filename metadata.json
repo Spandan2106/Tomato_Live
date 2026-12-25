@@ -1,0 +1,5 @@
+{
+  "name": "Tomato Live",
+  "description": "Real-time food delivery and rider dispatch management platform for customers, riders, and operations teams.",
+  "requestFramePermissions": ["geolocation"]
+}
