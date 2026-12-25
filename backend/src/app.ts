@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+  .filter(Boolean);
 
 // Security middleware
 app.use(helmet());
