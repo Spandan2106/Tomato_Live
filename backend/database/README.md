@@ -1,50 +1,58 @@
-# Tomato Live database foundation
+# Tomato Live database
 
-The PostgreSQL migration in `migrations/001_initial_schema.sql` creates the durable foundation for Phase 1. PostgreSQL is the source of truth; Redis and BullMQ are not required to apply this migration.
+PostgreSQL is the durable source of truth. SQL migrations live in
+`migrations/` and are applied in numeric filename order.
 
-## Apply the migration
+## Migrations
 
-Set `DATABASE_URL` to a PostgreSQL connection string, then run:
+For a **new, empty database**, apply each migration exactly once in order:
 
-```bash
-psql "$DATABASE_URL" --set=ON_ERROR_STOP=1 --file=backend/database/migrations/001_initial_schema.sql
+```text
+001_initial_schema.sql
+002_dispatch_offers.sql
+003_dispatch_outbox.sql
+004_dispatch_redispatch.sql
+005_order_idempotency.sql
+006_dispatch_job_failures.sql
+007_user_password_hash.sql
+008_dispatch_offer_expiry_index.sql
+009_rider_approval.sql
 ```
 
-On PowerShell, the equivalent is:
+From PowerShell in `backend`, with `DATABASE_URL` set to the intended database:
 
 ```powershell
-psql $env:DATABASE_URL --set=ON_ERROR_STOP=1 --file=backend/database/migrations/001_initial_schema.sql
+Get-ChildItem .\database\migrations\*.sql |
+  Sort-Object Name |
+  ForEach-Object {
+    psql $env:DATABASE_URL --set=ON_ERROR_STOP=1 --file $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Migration failed: $($_.Name)" }
+  }
 ```
 
-The migration is transactional. If any statement fails, PostgreSQL rolls back the migration.
+This repository does not yet include a migration-history table or automatic
+migration runner. Record applied versions in the deployment change record.
+Never rerun `001` against a populated database. For an installation already at
+`008`, apply `009_rider_approval.sql` once. Verify the target database name
+before applying any migration, and take an appropriate backup for operational
+deployments.
 
-## Verify the schema
+Migration `009` permits the `ADMIN` role and adds `riders.approved` defaulting
+to false for both existing and new rows. Review existing rider identities and
+approve only authorized accounts through the operator provisioning command.
 
-```sql
-\dt
-\d+ users
-\d+ riders
-\d+ orders
-\d+ assignments
+## Testing safety
 
-SELECT table_name
-FROM information_schema.tables
-WHERE table_schema = 'public'
-ORDER BY table_name;
+Database integration tests require `TEST_DATABASE_URL` and reject database
+names other than `tomato_live_test`. They create a random isolated schema and
+drop that schema during cleanup. Do not point the variable at the main
+`tomato_live` database.
 
-SELECT indexname, indexdef
-FROM pg_indexes
-WHERE schemaname = 'public'
-ORDER BY tablename, indexname;
+## Assignment invariants
 
-SELECT conrelid::regclass AS table_name, conname, contype, pg_get_constraintdef(oid)
-FROM pg_constraint
-WHERE connamespace = 'public'::regnamespace
-ORDER BY conrelid::regclass::text, conname;
-```
-
-## Assignment transaction contract
-
-Future dispatch code must run the assignment decision in one transaction. It should lock the order first and the candidate rider second using `SELECT ... FOR UPDATE`, re-check that the order is `READY_FOR_DISPATCH`, re-check rider availability and capacity, insert the `ACTIVE` assignment, increment `riders.current_load`, and update the order to `ASSIGNED` before committing. The partial unique index on `assignments(order_id)` is the final database guard against duplicate active assignments.
-
+Assignment acceptance locks the order and rider, checks approval, account
+activity, offer expiry, location freshness and remaining capacity, then writes
+the assignment and load update in one transaction. The partial unique index on
+`assignments(order_id)` prevents multiple active assignments. Cancellation
+before pickup and delivery completion release the recorded assigned capacity
 transactionally.
