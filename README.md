@@ -12,7 +12,6 @@ Tomato Live is designed around the following core workflow:
 
 ## Project status
 
-**Day 1 — documentation and project foundation.** The documents in [`docs/`](docs/) define the initial requirements, architecture, database model and API contracts. These are design documents, not proof that the features have been implemented.
 
 ## Planned technology
 
