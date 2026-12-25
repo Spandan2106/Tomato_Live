@@ -9,6 +9,7 @@ individual start commands are documented in the
 [deployment runbook](backend/DEPLOYMENT.md).
 
 ## Database and documentation
+
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API documentation](docs/api-documentation.md)
