@@ -46,6 +46,7 @@ export const findEligibleRiders = async (
     INNER JOIN users rider_user
       ON rider_user.id = r.id
      AND rider_user.is_active = TRUE
+     AND r.approved = TRUE
     CROSS JOIN orders o
 
     WHERE o.id = $1
