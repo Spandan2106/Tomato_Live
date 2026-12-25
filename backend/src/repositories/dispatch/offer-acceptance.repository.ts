@@ -10,6 +10,7 @@ export type AcceptOfferResult =
   | "ORDER_NOT_AVAILABLE"
   | "RIDER_NOT_AVAILABLE"
   | "RIDER_INACTIVE"
+  | "RIDER_NOT_APPROVED"
   | "INSUFFICIENT_CAPACITY";
 
 export const acceptDispatchOffer = async (
