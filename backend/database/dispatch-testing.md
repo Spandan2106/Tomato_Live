@@ -34,7 +34,6 @@ SELECT r.id, r.current_load, r.max_capacity, r.availability_status
  FROM riders r JOIN assignments a ON a.rider_id = r.id
  WHERE a.order_id = '<order-id>';
 SELECT job_id, attempt_number, status, reason, completed_at FROM dispatch_attempts
- WHERE order_id = '<order-id>' ORDER BY started_at;
 ```powershell
 npm run test:dispatch
 npm run test:lifecycle
