@@ -193,5 +193,4 @@ The initial deployment may use separate Render services for the API and worker, 
   accounts.
 - Configure `TRACKING_AVERAGE_SPEED_KMH`; current ETA is straight-line and not traffic-aware.
 - The default five-minute rider location freshness and 30-second future-skew allowance should be reviewed against operational needs.
-- No historical SSE replay, request rate limiting, worker health endpoint, or load-test evidence is present.
 - No 50,000-orders/day capacity claim is supported without measured load tests.
