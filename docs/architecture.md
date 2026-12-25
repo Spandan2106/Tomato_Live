@@ -177,6 +177,7 @@ The implementation provides:
 - Console logs with order/dispatch identifiers and worker errors.
 - Durable dispatch attempt and terminal failure records.
 
+The readiness endpoint does not confirm worker process health. Metrics and
 
 ## 9. Deployment view
 
