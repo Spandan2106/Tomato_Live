@@ -114,6 +114,7 @@ SSE is suitable because tracking is server-to-client. Rider location updates use
 2. PostgreSQL atomically stores the `CREATED` order, items, replay response and `ORDER_CREATED` outbox row.
 3. The outbox publisher claims pending rows and publishes BullMQ jobs with stable outbox-derived IDs.
 4. The dispatch worker locks the order, ranks active approved riders with fresh
+   locations by straight-line distance, locks/revalidates the nearest five and
 5. A rider accepts an offer through the authenticated API; the transaction rechecks active account, state, location and capacity before creating one active assignment and updating rider load.
 6. Offers expire and controlled redispatch is scheduled if none are accepted.
 7. Pickup, completion and eligible customer cancellation use transactional state transitions; delivery/cancellation releases assigned capacity.
