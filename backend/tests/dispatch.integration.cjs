@@ -259,6 +259,38 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       nearestRiders.slice(0, 5).sort()
     );
     assert.equal((await offers(nearestOrder)).length, 5);
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const pendingApproval = await rider(0, 5, false);
+    const noEligibleOrder = await order("unapproved-rider");
+    const noEligibleResult = await processDispatch(
+      noEligibleOrder,
+      "unapproved-" + randomUUID(),
+      1
+    );
+    assert.equal(noEligibleResult.result, "NO_RIDER");
+    assert.deepEqual(await offers(noEligibleOrder), []);
+
+    await appPool.query(
+      "UPDATE riders SET approved=TRUE, availability_status='AVAILABLE' WHERE id=$1",
+      [pendingApproval]
+    );
+    const revokedOrder = await order("approval-revoked");
+    await processDispatch(revokedOrder, "approval-revoked-" + randomUUID(), 1);
+    const revokedOffer = (await offers(revokedOrder))[0];
+    assert.ok(revokedOffer);
+    await appPool.query(
+      "UPDATE riders SET approved=FALSE WHERE id=$1",
+      [pendingApproval]
+    );
+    assert.equal(
+      await acceptDispatchOffer(revokedOffer.id, pendingApproval),
+      "RIDER_NOT_APPROVED"
+    );
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM assignments WHERE order_id=$1",
+      [revokedOrder]
+    )).rows[0].count), 0);
   } finally {
     try {
       if (appPool) await appPool.end();
