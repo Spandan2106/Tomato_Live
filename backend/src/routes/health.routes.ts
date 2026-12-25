@@ -27,6 +27,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+    redis: redis.status === "fulfilled" ? "ok" : "unavailable"
   };
   const ready = database.status === "fulfilled" && redis.status === "fulfilled";
 
