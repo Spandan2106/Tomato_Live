@@ -41,6 +41,7 @@ export const registerUser = async (input: RegisterInput) => {
   }
 
   if (password.length < 8) {
+  if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
     throw new AuthServiceError(
       "Password must contain at least 8 characters and no more than 72 UTF-8 bytes",
       400
