@@ -1,116 +1,101 @@
-# Tomato Live — API Contract (Initial Draft)
+# Tomato Live — API Documentation
 
-**Base path:** `/api/v1`  
+**Base paths:** `/api/v1` for auth/user routes; `/api` for order/rider routes.  
 **Transport:** HTTPS in deployment  
 **Format:** JSON for normal API requests/responses; `text/event-stream` for SSE  
-**Status:** Contract draft — response fields may be refined during implementation
+**Status:** Documents the implemented API routes
 
 ## 1. Conventions
 
 - Use ISO 8601 UTC timestamps.
 - Use UUIDs for resource identifiers.
-- Validate all inputs.
-- Return appropriate HTTP status codes.
-- Do not expose stack traces or internal database errors.
-- Protected endpoints require authentication and resource-level authorization. The exact authentication mechanism is still to be selected.
-
-Suggested error shape:
+- Protected routes use `Authorization: Bearer <access-token>`.
+- Validation and operation errors use this shape:
 
 ```json
 {
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "The request is invalid",
-    "details": []
-  }
+  "success": false,
+  "message": "A concise error description"
 }
 ```
 
-## 2. Health
+- Return appropriate HTTP status codes.
+- Do not expose stack traces or internal database errors.
+
+## 2. Authentication and users
+
+### `POST /api/v1/auth/register`
+
+Registers a `CUSTOMER` or `RIDER`. Rider registration also requires positive
+`maxCapacity`. Passwords must contain at least eight characters.
+
+### `POST /api/v1/auth/login`
+
+Accepts `email` and `password`. Successful registration/login returns the user
+and an access token in `data`; do not log or place the token in a URL.
+
+### `GET /api/v1/users/me`
+
+Returns the active authenticated user's profile. Inactive users are rejected by
+authentication middleware.
+
+## 3. Health
 
 ### `GET /health`
 
-Returns application and dependency health. The implementation should distinguish liveness from readiness if needed.
+Liveness endpoint; returns `200` while the API process is serving requests.
 
-Example:
+### `GET /health/db`
 
-```json
-{
-  "status": "ok",
-  "services": {
-    "api": "ok",
-    "postgresql": "ok",
-    "redis": "ok"
-  }
-}
-```
+Checks PostgreSQL connectivity and returns `503` if the query fails. It does not
+check Redis.
 
-## 3. Orders
+## 4. Orders
 
-### `POST /orders`
+### `POST /api/orders`
 
-Create an order.
-
-Example request:
+Creates an order for the authenticated customer. `Idempotency-Key` is required.
+The request uses `deliveryLatitude`, `deliveryLongitude`, and a non-empty
+`items` array:
 
 ```json
 {
+  "deliveryLatitude": 22.5726,
+  "deliveryLongitude": 88.3639,
   "items": [
-    {
-      "name": "Meal box",
-      "quantity": 2,
-      "capacityUnits": 2
-    }
-  ],
-  "deliveryLocation": {
-    "latitude": 22.5726,
-    "longitude": 88.3639
-  }
+    { "name": "Meal box", "quantity": 2, "capacityUnits": 2 }
+  ]
 }
 ```
 
-Example response (`201 Created`):
+The initial status is `CREATED`. The order, idempotency response and
+`ORDER_CREATED` outbox event commit together; dispatch is automatically
+published by the background publisher. Repeating the same key and payload
+replays the original response; reusing the key with a different payload
+returns `409`.
 
-```json
-{
-  "data": {
-    "id": "order-uuid",
-    "status": "READY_FOR_DISPATCH",
-    "createdAt": "2026-12-21T10:00:00.000Z"
-  }
-}
-```
+### `GET /api/orders/:id`
 
-The sample coordinates are illustrative only. The actual order model and capacity unit must be agreed before implementation.
+Retrieves an order only for its owning authenticated customer.
 
-### `GET /orders/:orderId`
+### `POST /api/orders/:id/cancel`
 
-Retrieve an order and its current status. A customer must only be able to retrieve an order they are authorized to access.
+Cancels the authenticated customer's order while it is `CREATED`,
+`READY_FOR_DISPATCH`, or `ASSIGNED` (before pickup). Pending offers are cancelled;
+an active assignment is cancelled and its assigned capacity is released in the
+same transaction. A request after pickup or to an already-cancelled order
+returns `409`. Unknown and non-owned orders return the same `404`.
 
-### `POST /orders/:orderId/dispatch`
+## 5. Riders
 
-Request dispatch for an eligible order. The API should enqueue a dispatch job and return an accepted response; it should not claim a rider has been assigned until the worker commits the assignment.
+All rider routes require an active authenticated `RIDER` account.
 
-Example response (`202 Accepted`):
+### `POST /api/riders/location`
 
-```json
-{
-  "data": {
-    "orderId": "order-uuid",
-    "dispatchStatus": "QUEUED"
-  }
-}
-```
+Submit the authenticated rider's latest location. Older out-of-order locations
+return `409`; timestamps more than 30 seconds in the future are rejected.
 
-Repeated requests must be idempotent or safely deduplicated.
-
-## 4. Riders
-
-### `PATCH /riders/me/location`
-
-Submit the authenticated rider's latest location.
-
-Example request:
+Request:
 
 ```json
 {
@@ -120,84 +105,136 @@ Example request:
 }
 ```
 
-Example response:
+Success response:
 
 ```json
 {
+  "success": true,
+  "message": "Rider location updated successfully"
+}
+```
+
+### `PATCH /api/riders/availability`
+
+Sets availability to `AVAILABLE` or `OFFLINE`.
+
+Request:
+
+```json
+{
+  "status": "AVAILABLE"
+}
+```
+
+Riders with active work cannot go offline; a full rider cannot become available.
+
+### `PATCH /api/riders/capacity`
+
+Updates `maxCapacity`; values must be positive with at most three decimal
+places, and cannot be lower than current load.
+
+### `GET /api/riders/offers`
+
+Lists unexpired pending offers for the authenticated rider.
+
+### `POST /api/riders/offers/:offerId/accept`
+
+Accepts a pending offer. The server rechecks account activity, offer expiry,
+order state, rider availability/location freshness and capacity transactionally.
+
+### `POST /api/riders/orders/:orderId/pickup`
+
+Only the assigned rider can transition an `ASSIGNED` order to `PICKED_UP`.
+
+### `POST /api/riders/orders/:orderId/complete`
+
+Only the assigned rider can complete a `PICKED_UP` order. This completes the
+assignment, sets `ended_at`, changes the order to `DELIVERED`, and releases the
+assigned capacity atomically. A duplicate completion returns `409` without a
+second load decrement.
+
+Successful pickup/completion responses include the order ID and resulting
+status. For example, completion returns:
+
+```json
+{
+  "success": true,
+  "message": "Order completed and rider capacity released",
   "data": {
-    "accepted": true,
-    "receivedAt": "2026-12-21T10:00:01.000Z"
+    "orderId": "order-uuid",
+    "status": "DELIVERED"
   }
 }
 ```
 
-Reject invalid coordinates and apply a policy for stale or out-of-order updates.
+## 6. Tracking
 
-### `PATCH /riders/me/availability`
+### `GET /api/orders/:id/track`
 
-Update the authenticated rider's availability.
+Open an SSE stream for an order owned by the authenticated customer. Send the
+access token in the `Authorization: Bearer <token>` header. The endpoint returns
+the same `404 Order not found` response for an unknown order and an order owned
+by another customer. A non-customer role receives `403`.
 
-Example request:
-
-```json
-{
-  "availabilityStatus": "AVAILABLE"
-}
-```
-
-The backend must prevent a rider from becoming available in a way that violates active assignment/capacity rules.
-
-### `GET /riders/me`
-
-Retrieve the authenticated rider's profile and current operational state.
-
-## 5. Tracking
-
-### `GET /orders/:orderId/track`
-
-Open an SSE stream for an order the customer is authorized to track.
+Browser `EventSource` cannot set a Bearer header. Use a fetch-based streaming
+client; do not put access tokens in the URL.
 
 Response content type:
 
 ```text
-Content-Type: text/event-stream
-Cache-Control: no-cache
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-cache, no-transform
 Connection: keep-alive
+X-Accel-Buffering: no
 ```
 
-Illustrative event:
+The initial `snapshot` event and subsequent `tracking` events use this shape:
 
 ```text
-event: tracking
-data: {"orderId":"order-uuid","status":"ASSIGNED","riderLocation":{"latitude":22.57,"longitude":88.36},"etaSeconds":480}
+event: snapshot
+data: {"orderId":"order-uuid","status":"ASSIGNED","assignedRider":{"id":"rider-uuid","name":"Rider","availabilityStatus":"AVAILABLE","location":{"latitude":22.57,"longitude":88.36,"recordedAt":"2026-12-25T10:00:00.000Z"}},"etaMinutes":12,"etaMethod":"straight_line_approximate","averageSpeedKmh":25}
 
 ```
 
-The server should send the current snapshot when the stream opens, then send updates when relevant data changes. The client should reconnect after a dropped connection. The server must re-check authorization when establishing the stream.
+When the order is unassigned, or the rider location is missing, invalid, or
+older than five minutes, `assignedRider` or its `location` is `null` as
+applicable and `etaMinutes` is `null`.
 
-## 6. Status and error codes
+ETA is an approximate straight-line estimate: Haversine distance divided by
+`TRACKING_AVERAGE_SPEED_KMH` (default `25` km/h), rounded up to whole minutes.
+It is not route- or traffic-aware.
+
+The server sends a `tracking` event only when order status, assigned rider, or
+the rider's latest usable location changes. It polls subscribed orders in one
+batched query per API process every 2.5 seconds and does not hold a database
+connection for the lifetime of a stream. Heartbeats are SSE comments
+(`: keepalive`) every 15 seconds. Streams are limited to 100 per API process and
+five per customer; excess requests receive `429`. Each stream closes after 30
+minutes. `DELIVERED` and `CANCELLED` orders receive a final `complete` event and
+the stream closes.
+
+Reconnects receive a fresh snapshot; event history replay and `Last-Event-ID`
+are not supported.
+
+## 7. Status and error codes
 
 | HTTP status | Meaning |
 |---|---|
 | 200 | Request succeeded |
 | 201 | Resource created |
-| 202 | Background processing accepted |
 | 400 | Invalid request |
 | 401 | Authentication required |
 | 403 | Authenticated but not authorized |
 | 404 | Resource not found |
-| 409 | State conflict, such as an order that cannot be dispatched |
-| 422 | Valid JSON but business-rule validation failed |
+| 409 | State conflict, expired offer conflict, or idempotency conflict |
+| 410 | Offer expired |
 | 429 | Rate limit exceeded |
 | 500 | Unexpected server error |
 | 503 | Required dependency unavailable |
 
-## 7. Contract decisions still to finalize
+## 8. Remaining operational decisions
 
-- Authentication and token/session mechanism.
-- Whether dispatch is triggered automatically when an order becomes ready, manually through the dispatch endpoint, or both.
-- Exact order status values and allowed transitions.
-- Whether rider APIs use `/riders/me` or an administrator-controlled rider ID.
-- ETA response fields and calculation method.
-- SSE event names, heartbeat interval and reconnect cursor strategy.
-- Idempotency-key policy for order creation and dispatch requests.
+- The abstract capacity unit must be agreed with the frontend/domain model.
+- `TRACKING_AVERAGE_SPEED_KMH` should be configured for the deployment; ETA remains straight-line and approximate.
+- SSE event replay and reconnect cursor strategy are not implemented; reconnects receive a current snapshot.
+- CORS origins, database and Redis endpoints must be configured for the deployment environment.
