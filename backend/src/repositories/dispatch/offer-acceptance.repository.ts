@@ -75,6 +75,7 @@ export const acceptDispatchOffer = async (
       return "RIDER_INACTIVE";
     }
 
+    }
 
     const offerResult = await client.query(
       `SELECT id, status, expires_at <= clock_timestamp() AS expired
