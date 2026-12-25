@@ -19,6 +19,9 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
   if (!["postgres:", "postgresql:"].includes(isolatedUrl.protocol)) {
     throw new Error("TEST_DATABASE_URL must be a PostgreSQL URL");
   }
+  if (decodeURIComponent(isolatedUrl.pathname.replace(/^\/+/, "")) !== "tomato_live_test") {
+    throw new Error("TEST_DATABASE_URL must point to tomato_live_test");
+  }
   const options = `-c search_path=${schema},public`;
   isolatedUrl.searchParams.set("options", options);
   // Verify pg will send the intended startup options without connecting.
@@ -45,7 +48,12 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const { acceptDispatchOffer } = require("../src/repositories/dispatch/offer-acceptance.repository");
     const { expireOffersAndScheduleRedispatch } = require("../src/repositories/dispatch/offer-expiration.repository");
     const { persistTerminalDispatchJobFailure } = require("../src/services/dispatch/dispatch-job-failure.service");
-    const { createOrderTransaction } = require("../src/repositories/orders/order.repository");
+    const { createOrder } = require("../src/services/orders/order.service");
+    const {
+      claimPendingOutboxEvents,
+      markOutboxEventPublished,
+      scheduleOutboxRetry
+    } = require("../src/repositories/dispatch/outbox.repository");
     const { DISPATCH_JOB_ATTEMPTS } = require("../src/queues/dispatch-name");
     const checkSchema = await appPool.query("SELECT current_schema() AS name");
     assert.equal(checkSchema.rows[0].name, schema);
@@ -72,11 +80,13 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
         VALUES ($1,'AVAILABLE',$2,$3,0,clock_timestamp())`, [id, capacity, latitude]);
       return id;
     };
+    const orderInput = {
+      deliveryLatitude: 0,
+      deliveryLongitude: 0,
+      items: [{ name: "Meal", quantity: 1, capacityUnits: 2 }]
+    };
     const order = async key => {
-      const result = await createOrderTransaction(customer, key, "a".repeat(64), {
-        deliveryLatitude: 0, deliveryLongitude: 0,
-        items: [{ name: "Meal", quantity: 1, capacityUnits: 2 }]
-      });
+      const result = await createOrder(customer, key, orderInput);
       assert.equal(result.type, "CREATED");
       return result.response.data.id;
     };
@@ -86,6 +96,36 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const first = await rider(0, 5);
     const second = await rider(1, 5);
     const id = await order("first");
+    const replay = await createOrder(customer, "first", orderInput);
+    assert.equal(replay.type, "REPLAYED");
+    assert.equal(replay.response.data.id, id);
+    const conflict = await createOrder(customer, "first", {
+      ...orderInput,
+      items: [{ name: "Meal", quantity: 1, capacityUnits: 3 }]
+    });
+    assert.equal(conflict.type, "CONFLICT");
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM orders WHERE customer_id = $1", [customer]
+    )).rows[0].count), 1);
+
+    const firstOutboxId = (await appPool.query(
+      "SELECT id FROM dispatch_outbox WHERE order_id = $1 AND event_type = 'ORDER_CREATED'",
+      [id]
+    )).rows[0].id;
+    const claimedEvents = await claimPendingOutboxEvents(10);
+    const claimedEvent = claimedEvents.find(event => event.id === firstOutboxId);
+    assert.ok(claimedEvent);
+    assert.equal(claimedEvent.attempts, 1);
+    await scheduleOutboxRetry(firstOutboxId, 0, "test retry", 1);
+    const retriedEvents = await claimPendingOutboxEvents(10);
+    const retriedEvent = retriedEvents.find(event => event.id === firstOutboxId);
+    assert.ok(retriedEvent);
+    assert.equal(retriedEvent.attempts, 2);
+    await markOutboxEventPublished(firstOutboxId, 2);
+    assert.equal((await appPool.query(
+      "SELECT status FROM dispatch_outbox WHERE id = $1", [firstOutboxId]
+    )).rows[0].status, "PUBLISHED");
+
     const jobs = await Promise.all([
       processDispatch(id, "job-a", 1), processDispatch(id, "job-b", 1)
     ]);
@@ -194,6 +234,30 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'",
       [terminalOrder]
     )).rows[0].count), 1);
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const nearestRiders = [];
+    for (let distance = 1; distance <= 7; distance++) {
+      nearestRiders.push(await rider(distance, 5));
+    }
+    const nearestOrder = await order("nearest-five");
+    await appPool.query(
+      "UPDATE orders SET status = 'READY_FOR_DISPATCH' WHERE id = $1",
+      [nearestOrder]
+    );
+    const nearestCandidates = await require(
+      "../src/repositories/dispatch/rider-candidate.repository"
+    ).findEligibleRiders(nearestOrder);
+    assert.deepEqual(
+      nearestCandidates.map(candidate => candidate.rider_id),
+      nearestRiders.slice(0, 5)
+    );
+    await processDispatch(nearestOrder, "nearest-" + randomUUID(), 1);
+    assert.deepEqual(
+      (await offers(nearestOrder)).map(offer => offer.rider_id),
+      nearestRiders.slice(0, 5).sort()
+    );
+    assert.equal((await offers(nearestOrder)).length, 5);
   } finally {
     try {
       if (appPool) await appPool.end();

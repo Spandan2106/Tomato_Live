@@ -8,6 +8,10 @@ import {
 } from "../../controllers/riders/rider.controller";
 import { acceptOfferController } from "../../controllers/riders/offer.controller";
 import { getRiderOffersController } from "../../controllers/riders/rider-offer.controller";
+import {
+  completeAssignedOrderController,
+  markOrderPickedUpController
+} from "../../controllers/riders/assignment.controller";
 
 const router = Router();
 
@@ -44,6 +48,20 @@ router.get(
   authenticate,
   authorize("RIDER"),
   getRiderOffersController
+);
+
+router.post(
+  "/orders/:orderId/pickup",
+  authenticate,
+  authorize("RIDER"),
+  markOrderPickedUpController
+);
+
+router.post(
+  "/orders/:orderId/complete",
+  authenticate,
+  authorize("RIDER"),
+  completeAssignedOrderController
 );
 
 export default router;

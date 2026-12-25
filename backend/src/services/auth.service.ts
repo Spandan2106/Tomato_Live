@@ -95,7 +95,7 @@ export const loginUser = async (input: LoginInput) => {
 
   const user = await findUserByEmail(email);
 
-  if (!user || !user.is_active) {
+  if (!user || !user.is_active || !user.password_hash) {
     throw new AuthServiceError("Invalid email or password", 401);
   }
 

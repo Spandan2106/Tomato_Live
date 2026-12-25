@@ -64,12 +64,18 @@ export const processDispatch = async (
     let eligible = new Set<string>();
     if (ids.length) {
       const locked = await client.query<{ id: string }>(
-        `SELECT id FROM riders WHERE id = ANY($1::uuid[])
-         AND availability_status = 'AVAILABLE'
-         AND latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
-         AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes'
-         AND current_load + $2::numeric <= max_capacity
-         ORDER BY id FOR UPDATE`,
+        `SELECT r.id
+         FROM riders r
+         INNER JOIN users rider_user ON rider_user.id = r.id
+         WHERE r.id = ANY($1::uuid[])
+           AND rider_user.is_active = TRUE
+           AND r.availability_status = 'AVAILABLE'
+           AND r.latest_latitude IS NOT NULL
+           AND r.latest_longitude IS NOT NULL
+           AND r.last_location_at >= clock_timestamp() - INTERVAL '5 minutes'
+           AND r.current_load + $2::numeric <= r.max_capacity
+         ORDER BY r.id
+         FOR UPDATE OF r, rider_user`,
         [ids, order.required_capacity]
       );
       eligible = new Set(locked.rows.map(row => row.id));

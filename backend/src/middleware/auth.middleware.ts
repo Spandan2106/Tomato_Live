@@ -1,7 +1,12 @@
 
 import { Request, Response, NextFunction } from "express";
+import pool from "../config/database";
 import { verifyAccessToken } from "../utils/jwt.utils";
-import { AuthenticatedUser } from "../types/auth.types";
+import {
+  AuthenticatedUser,
+  JwtPayload,
+  UserRole
+} from "../types/auth.types";
 
 declare global {
   namespace Express {
@@ -11,11 +16,12 @@ declare global {
   }
 }
 
-export const authenticate = (
+export const authenticate = async (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
+  let payload: JwtPayload;
   try {
     const authorization = req.headers.authorization;
 
@@ -27,20 +33,49 @@ export const authenticate = (
     }
 
     const token = authorization.split(" ")[1];
-    const payload = verifyAccessToken(token);
-
-    req.user = {
-      id: payload.userId,
-      name: "",
-      email: "",
-      role: payload.role
-    };
-
-    next();
+    payload = verifyAccessToken(token);
   } catch {
     return res.status(401).json({
       success: false,
       message: "Invalid or expired authentication token"
     });
   }
+
+  try {
+    const result = await pool.query<{
+      id: string;
+      name: string;
+      email: string;
+      role: UserRole;
+      is_active: boolean;
+    }>(
+      `SELECT id, name, email, role, is_active
+       FROM users
+       WHERE id = $1`,
+      [payload.userId]
+    );
+    const user = result.rows[0];
+
+    if (!user || !user.is_active || user.role !== payload.role) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired authentication token"
+      });
+    }
+
+    req.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role
+    };
+  } catch (error) {
+    console.error("Authentication user lookup failed:", error);
+    return res.status(503).json({
+      success: false,
+      message: "Authentication service unavailable"
+    });
+  }
+
+  return next();
 };

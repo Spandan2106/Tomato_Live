@@ -9,6 +9,7 @@ export type AcceptOfferResult =
   | "OFFER_ALREADY_PROCESSED"
   | "ORDER_NOT_AVAILABLE"
   | "RIDER_NOT_AVAILABLE"
+  | "RIDER_INACTIVE"
   | "INSUFFICIENT_CAPACITY";
 
 export const acceptDispatchOffer = async (
@@ -52,12 +53,14 @@ export const acceptDispatchOffer = async (
 
     // Lock the rider to protect capacity against concurrent updates.
     const riderResult = await client.query(
-      `SELECT id, availability_status, current_load, max_capacity,
+      `SELECT riders.id, riders.availability_status, riders.current_load,
+              riders.max_capacity, users.is_active,
               (latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
                AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes') AS location_fresh
        FROM riders
-       WHERE id = $1
-       FOR UPDATE`,
+       INNER JOIN users ON users.id = riders.id
+       WHERE riders.id = $1
+       FOR UPDATE OF riders, users`,
       [riderId]
     );
 
@@ -67,6 +70,10 @@ export const acceptDispatchOffer = async (
     }
 
     const rider = riderResult.rows[0];
+    if (!rider.is_active) {
+      await client.query("ROLLBACK");
+      return "RIDER_INACTIVE";
+    }
 
     const offerResult = await client.query(
       `SELECT id, status, expires_at <= clock_timestamp() AS expired

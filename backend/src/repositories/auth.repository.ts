@@ -17,7 +17,7 @@ export interface UserRecord {
   name: string;
   email: string;
   role: UserRole;
-  password_hash: string;
+  password_hash: string | null;
   is_active: boolean;
 }
 

@@ -43,6 +43,9 @@ export const findEligibleRiders = async (
       ) AS distance_km
 
     FROM riders r
+    INNER JOIN users rider_user
+      ON rider_user.id = r.id
+     AND rider_user.is_active = TRUE
     CROSS JOIN orders o
 
     WHERE o.id = $1

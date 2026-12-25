@@ -7,8 +7,13 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:publisher": "node dist/workers/outbox-publisher.worker.js",
+    "start:dispatch-worker": "node dist/workers/dispatch.worker.js",
+    "start:expiration-worker": "node dist/workers/offer-expiration.worker.js",
     "typecheck": "tsc --noEmit",
     "test:dispatch": "node --require tsx/cjs --test tests/dispatch.integration.cjs",
+    "test:lifecycle": "node --require tsx/cjs --test tests/assignment-lifecycle.integration.cjs",
+    "test:tracking": "node --require tsx/cjs --test tests/tracking.unit.cjs tests/tracking.integration.cjs",
     "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts",
     "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts",
     "worker:expiration": "tsx watch src/workers/offer-expiration.worker.ts"
