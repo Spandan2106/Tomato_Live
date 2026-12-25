@@ -49,7 +49,6 @@ export const registerUser = async (input: RegisterInput) => {
 
   if (!["CUSTOMER", "RIDER"].includes(input.role)) {
     throw new AuthServiceError("Invalid registration role", 400);
-  }
   if (input.role !== "CUSTOMER") {
     throw new AuthServiceError(
       "Public registration is limited to customer accounts",
