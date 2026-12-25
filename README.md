@@ -5,6 +5,7 @@ single city. PostgreSQL is the source of truth for users, orders, offers and
 ```
 
 The API and each worker are separate processes. The production build and
+individual start commands are documented in the
 
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
