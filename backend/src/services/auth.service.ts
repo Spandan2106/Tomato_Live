@@ -92,6 +92,7 @@ export const loginUser = async (input: LoginInput) => {
       400
     );
   }
+    throw new AuthServiceError("Invalid email or password", 401);
   }
 
   const user = await findUserByEmail(email);
