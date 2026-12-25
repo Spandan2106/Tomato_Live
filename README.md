@@ -11,6 +11,7 @@ individual start commands are documented in the
 ## Database and documentation
 
 Apply migrations in filename order to a new database; do not rerun baseline
+migrations against a populated database. See the [database migration notes](backend/database/README.md).
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API documentation](docs/api-documentation.md)
