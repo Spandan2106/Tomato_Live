@@ -26,7 +26,6 @@ Useful inspection queries, substituting the test order UUID for `<order-id>`:
 SELECT id, status, required_capacity FROM orders WHERE id = '<order-id>';
  WHERE order_id = '<order-id>' ORDER BY created_at;
 SELECT id, rider_id, status, expires_at FROM dispatch_offers
- WHERE order_id = '<order-id>' ORDER BY created_at;
 ```powershell
 npm run test:dispatch
 npm run test:lifecycle
