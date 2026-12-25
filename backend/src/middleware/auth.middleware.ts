@@ -49,7 +49,6 @@ export const authenticate = async (
       role: UserRole;
       is_active: boolean;
     }>(
-      `SELECT id, name, email, role, is_active
       `SELECT users.id, users.name, users.email, users.role, users.is_active,
               riders.approved AS rider_approved
        FROM users
