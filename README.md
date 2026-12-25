@@ -10,6 +10,7 @@ individual start commands are documented in the
 
 ## Database and documentation
 
+Apply migrations in filename order to a new database; do not rerun baseline
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API documentation](docs/api-documentation.md)
