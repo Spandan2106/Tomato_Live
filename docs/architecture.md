@@ -57,6 +57,7 @@ Redis is currently used for BullMQ, not rider GEO lookup or tracking Pub/Sub. SS
 
 - Validate incoming requests.
 - Authenticate active users and enforce role/resource authorization. Rider
+  access requires operator approval.
 - Create, retrieve and cancel customer-owned orders.
 - Accept rider location, availability, capacity and assignment state transitions.
 - Persist order-created outbox events as part of order creation.
