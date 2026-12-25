@@ -157,6 +157,7 @@ The locking order is consistent within each transaction. Dispatch integration te
 - Validate all request bodies, query parameters and path parameters.
 - Keep secrets in environment variables.
 - Revalidate active user status and token role on protected requests.
+- Public registration creates customers only. Trusted operator provisioning is
 - Authorize customers to track only their own orders.
 - Authorize riders to update only their own location and permitted order state.
 - Rate limiting for sensitive or frequently called endpoints is not currently configured.
