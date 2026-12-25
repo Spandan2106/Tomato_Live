@@ -8,7 +8,6 @@ Set `TEST_DATABASE_URL` to a disposable PostgreSQL database with permission to c
 
 ## End-to-end manual checks
 
-Start the API, publisher, dispatch worker and expiration worker in separate PowerShell terminals using the commands in the project handoff. Use a customer session and two rider sessions from the test environment. Give both riders fresh locations and sufficient capacity using the rider endpoints.
 
 The dispatch and lifecycle integration suites require a PostgreSQL database
 named `tomato_live_test`. Set `TEST_DATABASE_URL` to that isolated database
