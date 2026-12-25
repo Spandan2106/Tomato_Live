@@ -21,6 +21,7 @@ Start the API, publisher, dispatch worker and expiration worker in separate Powe
 9. Interrupt and restart the publisher and dispatch worker in the test environment. Check that pending outbox rows recover, repeated jobs do not duplicate offers, and interrupted attempts do not remain `STARTED` indefinitely.
 
 Useful inspection queries, substituting the test order UUID for `<order-id>`:
+Run from `backend`:
 
 ```powershell
 npm run test:dispatch
