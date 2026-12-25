@@ -63,6 +63,8 @@ export const authenticate = async (
       });
     }
 
+      return res.status(403).json({
+        success: false,
         message: "Rider account is pending approval"
       });
     }
