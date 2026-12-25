@@ -169,7 +169,6 @@ export class OrderTrackingStreamManager {
       return false;
     }
 
-    response.write(frame("snapshot", snapshot));
     if (isTerminal(snapshot.status)) {
       response.write(frame("complete", { orderId: snapshot.orderId }));
       response.end();
