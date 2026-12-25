@@ -178,6 +178,7 @@ The implementation provides:
 - Durable dispatch attempt and terminal failure records.
 
 The readiness endpoint does not confirm worker process health. Metrics and
+structured centralized logging are not implemented.
 
 ## 9. Deployment view
 
