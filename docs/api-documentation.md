@@ -238,4 +238,3 @@ are not supported.
 - The abstract capacity unit must be agreed with the frontend/domain model.
 - `TRACKING_AVERAGE_SPEED_KMH` should be configured for the deployment; ETA remains straight-line and approximate.
 - SSE event replay and reconnect cursor strategy are not implemented; reconnects receive a current snapshot.
-- CORS origins, database and Redis endpoints must be configured for the deployment environment.
