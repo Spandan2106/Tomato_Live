@@ -17,6 +17,7 @@ migrations against a populated database. See the [database migration notes](back
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [Requirements and known validation limits](docs/requirements.md)
+- [Render deployment runbook](backend/DEPLOYMENT.md)
 
 ## Local setup
 
