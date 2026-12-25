@@ -27,6 +27,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+  const [database, redis] = await Promise.allSettled([
     pool.query("SELECT 1"),
     redisConnection.ping()
   ]);
