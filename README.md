@@ -5,7 +5,6 @@ single city. PostgreSQL is the source of truth for users, orders, offers and
 ```
 
 
-- [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API documentation](docs/api-documentation.md)
