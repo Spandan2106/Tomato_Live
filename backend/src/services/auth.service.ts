@@ -92,6 +92,7 @@ export const loginUser = async (input: LoginInput) => {
       400
     );
   }
+  }
 
   const user = await findUserByEmail(email);
 
