@@ -16,6 +16,7 @@ migrations against a populated database. See the [database migration notes](back
 - [API documentation](docs/api-documentation.md)
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
+- [Requirements and known validation limits](docs/requirements.md)
 
 ## Local setup
 
