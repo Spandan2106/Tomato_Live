@@ -15,7 +15,6 @@ Tomato Live is designed around the following core workflow:
 
 
 - Backend: Node.js + Express
-- Live customer updates: Server-Sent Events (SSE)
 - Containers: Docker and Docker Compose
 - Load testing: k6
 
