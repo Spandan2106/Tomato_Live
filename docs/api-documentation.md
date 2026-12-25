@@ -26,7 +26,6 @@
 
 ### `POST /api/v1/auth/register`
 
-`maxCapacity`. Passwords must contain at least eight characters.
 
 ### `POST /api/v1/auth/login`
 
