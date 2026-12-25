@@ -19,3 +19,4 @@ migrations against a populated database. See the [database migration notes](back
 - [Requirements and known validation limits](docs/requirements.md)
 - [Render deployment runbook](backend/DEPLOYMENT.md)
 
+No 50,000-orders-per-day capacity claim is made. Load testing and measured
