@@ -63,6 +63,7 @@ export const authenticate = async (
       });
     }
 
+    if (user.role === "RIDER" && user.rider_approved !== true) {
       return res.status(403).json({
         success: false,
         message: "Rider account is pending approval"
