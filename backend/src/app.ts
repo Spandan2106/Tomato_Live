@@ -13,6 +13,7 @@ const app = express();
 // Security middleware
 app.use(helmet());
 app.use(cors());
+}));
 
 // Request body parsing
 app.use(express.json({ limit: "100kb" }));
