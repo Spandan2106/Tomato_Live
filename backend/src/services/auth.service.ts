@@ -47,7 +47,6 @@ export const registerUser = async (input: RegisterInput) => {
     );
   }
 
-  if (!["CUSTOMER", "RIDER"].includes(input.role)) {
   if (input.role !== "CUSTOMER") {
     throw new AuthServiceError(
       "Public registration is limited to customer accounts",
