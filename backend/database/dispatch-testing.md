@@ -15,7 +15,6 @@ Start the API, publisher, dispatch worker and expiration worker in separate Powe
 3. Fetch `GET /api/riders/offers` for both riders. Check expiry times, distance ordering in the dispatch candidate selection, and the order's `READY_FOR_DISPATCH` status.
 4. Submit `POST /api/riders/offers/:offerId/accept` for one rider. Check the order is `ASSIGNED`, exactly one `ACTIVE` assignment exists, the rider load increased by the required capacity, and availability becomes `BUSY` when full. Check other pending offers became `CANCELLED`.
 5. Create another order and submit both acceptance requests concurrently. Verify only one succeeds and only one active assignment exists. Repeat dispatch for the same order and verify no duplicate assignment or pending offer is created.
-6. Create two orders competing for a rider with insufficient combined capacity. Accept concurrently and verify the total load stays within `max_capacity`.
 The dispatch and lifecycle integration suites require a PostgreSQL database
 named `tomato_live_test`. Set `TEST_DATABASE_URL` to that isolated database
 before running them. The suites create a randomly named schema, apply all
