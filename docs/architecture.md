@@ -1,6 +1,6 @@
 # Tomato Live — Architecture
 
-**Document status:** Initial design  
+**Document status:** Current implementation and deployment notes  
 **Architecture style:** Modular monolith with background worker process  
 **Deployment target:** Render (subject to available service and database limits)
 
@@ -10,17 +10,17 @@ Tomato Live uses one backend codebase divided into domain modules. The HTTP API 
 
 ## 2. Technology choices
 
-| Component | Planned technology | Responsibility |
+| Component | Technology | Responsibility |
 |---|---|---|
 | API | Node.js + Express | HTTP endpoints and request orchestration |
 | Primary database | PostgreSQL | Durable orders, riders, assignments and state |
-| Location/cache layer | Redis | Fast nearby-rider candidate lookup and ephemeral state |
-| Job queue | BullMQ | Asynchronous dispatch jobs, retries and delayed work |
+| Location/candidate lookup | PostgreSQL | Durable latest rider locations and Haversine candidate ranking |
+| Job queue | BullMQ + Redis | Asynchronous dispatch jobs, retries and delayed work |
 | Live updates | Server-Sent Events | One-way server-to-customer tracking stream |
 | Containers | Docker / Docker Compose | Reproducible local environment |
 | Load testing | k6 | API and dispatch performance tests |
 
-Specific package versions and the JavaScript/TypeScript choice will be recorded during implementation.
+The API and workers use Node.js, TypeScript, Express, PostgreSQL, BullMQ and Redis.
 
 ## 3. Logical architecture
 
@@ -37,30 +37,29 @@ flowchart TB
 
     Customer -->|HTTPS REST| API
     Rider -->|HTTPS REST: location/status| API
-    API -->|Persist orders and state| DB
-    API -->|Candidate lookup / location cache| Redis
-    API -->|Enqueue dispatch request| Queue
-    Queue --> Worker
-    Worker -->|Read and transactionally assign| DB
-    Worker -->|Candidate lookup| Redis
-    Rider -->|Location updates| API
-    API -->|Publish tracking event| Redis
-    Redis --> SSE
+    API -->|Order and outbox transaction| DB
+    Publisher[Outbox Publisher] -->|Claim and mark events| DB
+    Publisher -->|Publish stable job IDs| Queue
+    Queue --> Worker[Dispatch Worker]
+    Worker -->|Rank candidates, create offers| DB
+    Rider -->|Accept/pickup/complete| API
+    API -->|Assignment transaction| DB
+    API -->|Batched tracking polling| DB
     API --> SSE
     SSE -->|Live updates| Customer
 ```
 
-The diagram is a logical view. The exact event distribution implementation will be finalized during coding. If Redis Pub/Sub is used for tracking fan-out, PostgreSQL remains the durable source of order and assignment state.
+Redis is currently used for BullMQ, not rider GEO lookup or tracking Pub/Sub. SSE tracking uses bounded batched PostgreSQL polling.
 
 ## 4. Component responsibilities
 
 ### 4.1 Express API
 
 - Validate incoming requests.
-- Authenticate and authorize users once the auth design is implemented.
-- Create and retrieve orders.
-- Accept rider location and availability updates.
-- Enqueue dispatch requests.
+- Authenticate active users and enforce role/resource authorization.
+- Create, retrieve and cancel customer-owned orders.
+- Accept rider location, availability, capacity and assignment state transitions.
+- Persist order-created outbox events as part of order creation.
 - Expose an SSE endpoint for authorized order tracking.
 - Return consistent errors and health status.
 
@@ -82,18 +81,16 @@ Assignment correctness must be enforced here using transactions, appropriate row
 
 Redis is used for:
 
-- GEO-based nearby-rider candidate lookup.
-- Short-lived rider location and availability data where appropriate.
-- Queue infrastructure used by BullMQ.
-- Optional Pub/Sub distribution of tracking events.
+- BullMQ queue infrastructure used by dispatch workers.
 
-Redis candidate data can be stale or incomplete. Every candidate must be revalidated against PostgreSQL before an assignment is committed. The system must have a fallback/reconciliation strategy if Redis is unavailable.
+Rider candidates are currently read and ranked in PostgreSQL. Producer connections fail promptly so the outbox publisher can retry if Redis is unavailable.
+After `npm run build`, the API and worker processes are started independently with `npm start`, `npm run start:publisher`, `npm run start:dispatch-worker` and `npm run start:expiration-worker`.
 
 ### 4.4 BullMQ worker
 
-- Consume dispatch jobs.
-- Find nearby candidate riders.
-- Attempt a safe assignment transaction.
+- Consume dispatch jobs published from the durable outbox.
+- Find the five nearest eligible riders and create expiring offers.
+- Leave actual assignment to the authenticated rider's acceptance transaction.
 - Handle no-candidate outcomes.
 - Retry transient failures with bounded backoff.
 - Avoid duplicate effects when a job is delivered more than once.
@@ -103,7 +100,7 @@ A queue job is a request to attempt dispatch, not proof that an assignment succe
 
 ### 4.5 SSE tracking
 
-The customer opens `GET /api/v1/orders/:orderId/track`. The server sends tracking events while the order is active. The client must be able to reconnect and obtain the latest known state.
+The customer opens `GET /api/orders/:id/track`. The server verifies order ownership before sending an initial snapshot and tracking updates. Reconnects receive a current snapshot.
 
 SSE is suitable because tracking is server-to-client. Rider location updates use a separate authenticated HTTP endpoint.
 
@@ -111,46 +108,39 @@ SSE is suitable because tracking is server-to-client. Rider location updates use
 
 ### 5.1 Order creation and dispatch
 
-1. Customer submits an order.
-2. API validates the request.
-3. PostgreSQL stores the order in a dispatchable state.
-4. API enqueues a dispatch job using a stable order-based job identifier.
-5. API returns the order identifier and current status.
-6. Worker processes the job and queries Redis for nearby rider candidates.
-7. Worker checks candidate freshness and eligibility.
-8. Worker starts a PostgreSQL transaction and locks/revalidates the relevant rider and order records.
-9. Worker verifies available capacity and that the order has no active assignment.
-10. Worker inserts the assignment and updates the relevant state atomically.
-11. If no eligible rider can be assigned, the order remains unassigned with a retryable/operational status.
+1. Customer submits an order with an `Idempotency-Key`.
+2. PostgreSQL atomically stores the `CREATED` order, items, replay response and `ORDER_CREATED` outbox row.
+3. The outbox publisher claims pending rows and publishes BullMQ jobs with stable outbox-derived IDs.
+4. The dispatch worker locks the order, ranks available riders by straight-line distance, locks/revalidates the nearest five and creates 30-second offers.
+5. A rider accepts an offer through the authenticated API; the transaction rechecks active account, state, location and capacity before creating one active assignment and updating rider load.
+6. Offers expire and controlled redispatch is scheduled if none are accepted.
+7. Pickup, completion and eligible customer cancellation use transactional state transitions; delivery/cancellation releases assigned capacity.
 
 ### 5.2 Concurrency and assignment safety
 
-PostgreSQL is the final authority. The implementation must:
+PostgreSQL is the final authority. The implementation:
 
-- Lock the rider row (or use an equivalent concurrency-safe reservation strategy) during capacity validation and assignment.
-- Lock or conditionally update the order to prevent competing assignments.
+- Lock the order row before offer/assignment state changes.
+- Lock riders in deterministic ID order during dispatch and lock the assigned rider during acceptance and load release.
+- Lock the order to prevent competing dispatch/cancellation/acceptance transitions.
 - Enforce one active assignment per order with a database constraint where practical.
 - Commit assignment and capacity/state changes in one transaction.
 - Roll back all changes if any part fails.
 - Make retries idempotent.
 
-The exact locking order should be consistent to reduce deadlock risk. Tests must exercise two workers and two orders competing for the same rider.
+The locking order is consistent within each transaction. Dispatch integration tests exercise workers competing for the same rider.
 
 ### 5.3 Rider location update and tracking
 
-1. Rider sends an authenticated location update.
-2. API validates coordinates and timestamp.
-3. API updates the latest location in Redis and persists location data according to the chosen retention strategy.
-4. API publishes a tracking update for active orders associated with that rider.
-5. SSE subscribers receive the update and an updated ETA when available.
-
-The final implementation must define how the latest location is recovered after Redis restart and how stale updates are rejected.
+1. Rider sends an authenticated location update with a client timestamp.
+2. API validates coordinates, timestamp and ordering, then updates the durable latest location and history in PostgreSQL.
+3. SSE subscribers are polled in bounded batches; updates include approximate Haversine ETA when location is fresh.
 
 ## 6. Failure handling
 
 | Failure | Expected behaviour |
 |---|---|
-| Redis unavailable | Do not make an unsafe assignment; use a defined fallback or retry path |
+| Redis unavailable | Outbox events remain durable and the publisher retries; no assignment is claimed |
 | PostgreSQL unavailable | Fail the operation safely; do not claim an assignment succeeded |
 | Worker crashes | BullMQ retry/recovery processes the job; assignment remains idempotent |
 | Duplicate job | Re-check durable order/assignment state and avoid duplicate assignment |
@@ -162,33 +152,32 @@ The final implementation must define how the latest location is recovered after 
 
 - Validate all request bodies, query parameters and path parameters.
 - Keep secrets in environment variables.
-- Authenticate customers and riders.
+- Revalidate active user status and token role on protected requests.
 - Authorize customers to track only their own orders.
 - Authorize riders to update only their own location and permitted order state.
-- Apply rate limits to sensitive or frequently called endpoints.
+- Rate limiting for sensitive or frequently called endpoints is not currently configured.
 - Avoid exposing internal errors, database details or credentials.
 - Use HTTPS in deployed environments.
 
 ## 8. Observability
 
-The implementation should provide:
+The implementation provides:
 
-- Liveness and readiness/health endpoints.
-- Structured logs for order and dispatch identifiers.
-- Dispatch job attempt and failure information.
-- Metrics for dispatch latency, assignment success, no-rider outcomes and queue failures.
-- Database and Redis connectivity visibility.
+- API liveness at `/health` and PostgreSQL readiness at `/health/db`.
+- Console logs with order/dispatch identifiers and worker errors.
+- Durable dispatch attempt and terminal failure records.
+
+Metrics, Redis readiness reporting and structured centralized logging are not implemented.
 
 ## 9. Deployment view
 
 The initial deployment may use separate Render services for the API and worker, with managed PostgreSQL and a Redis provider compatible with BullMQ. Actual service availability, connection limits, persistence and pricing must be checked before deployment. Docker is used for local reproducibility and may also be used for deployment.
 
-## 10. Decisions to validate during implementation
+## 10. Deployment and remaining decisions
 
-- Exact rider capacity unit and whether capacity is released at pickup, completion or cancellation.
-- Whether “nearest” means straight-line distance or road travel time.
-- Rider location freshness threshold.
-- ETA calculation method and whether an external routing service is available.
-- Redis outage fallback behaviour.
-- Tracking event fan-out and reconnect strategy.
-- Authentication mechanism and role model.
+- Define the capacity unit with the frontend/domain model.
+- Configure CORS origins, database and Redis endpoints per deployment.
+- Configure `TRACKING_AVERAGE_SPEED_KMH`; current ETA is straight-line and not traffic-aware.
+- The default five-minute rider location freshness and 30-second future-skew allowance should be reviewed against operational needs.
+- No historical SSE replay, request rate limiting, worker health endpoint, or load-test evidence is present.
+- No 50,000-orders/day capacity claim is supported without measured load tests.
