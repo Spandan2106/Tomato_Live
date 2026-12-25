@@ -62,6 +62,7 @@ Redis is currently used for BullMQ, not rider GEO lookup or tracking Pub/Sub. SS
 - Accept rider location, availability, capacity and assignment state transitions.
 - Persist order-created outbox events as part of order creation.
 - Expose an SSE endpoint for authorized order tracking.
+- Apply per-process rate limits to public login and registration endpoints.
 - Return consistent errors and health status.
 
 The API should not perform lengthy dispatch processing synchronously in the order-creation request.
