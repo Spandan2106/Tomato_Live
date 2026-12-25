@@ -54,7 +54,6 @@ export const acceptDispatchOffer = async (
     // Lock the rider to protect capacity against concurrent updates.
     const riderResult = await client.query(
       `SELECT riders.id, riders.availability_status, riders.current_load,
-              riders.max_capacity, users.is_active,
               riders.max_capacity, riders.approved, users.is_active,
               (latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
                AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes') AS location_fresh
