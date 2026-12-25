@@ -29,6 +29,7 @@ class FakeResponse extends EventEmitter {
   chunks = [];
   destroyed = false;
   writableEnded = false;
+  blockWrites = false;
 
   write(chunk) {
     this.chunks.push(chunk);
