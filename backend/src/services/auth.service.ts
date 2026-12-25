@@ -56,7 +56,6 @@ export const registerUser = async (input: RegisterInput) => {
     (!Number.isFinite(input.maxCapacity) || (input.maxCapacity ?? 0) <= 0)
   ) {
     throw new AuthServiceError(
-      "Rider maxCapacity must be greater than zero",
       "Public registration is limited to customer accounts",
       403
     );
