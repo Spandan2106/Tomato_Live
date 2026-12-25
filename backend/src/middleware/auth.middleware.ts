@@ -52,6 +52,7 @@ export const authenticate = async (
       `SELECT id, name, email, role, is_active
        FROM users
        WHERE id = $1`,
+       LEFT JOIN riders ON riders.id = users.id
        WHERE users.id = $1`,
       [payload.userId]
     );
