@@ -118,6 +118,7 @@ test("closing an SSE response removes its subscription and timers", () => {
 
   response.emit("close");
   assert.equal(manager.subscriberCount, 0);
+  assert.equal(response.listenerCount("drain"), 0);
 });
 
 test("tracking stream subscriptions are capped per customer", () => {
