@@ -90,6 +90,7 @@ returns `409`. Unknown and non-owned orders return the same `404`.
 ## 5. Riders
 
 All rider routes require an active authenticated `RIDER` account.
+acceptance independently recheck rider approval in PostgreSQL.
 
 ### `POST /api/riders/location`
 
