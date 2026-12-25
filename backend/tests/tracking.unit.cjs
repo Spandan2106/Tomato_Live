@@ -143,6 +143,52 @@ test("tracking stream subscriptions are capped per customer", () => {
 test("terminal complete event is delivered after drain and before close", () => {
   const manager = new OrderTrackingStreamManager(async () => []);
   const response = new FakeResponse();
+  response.blockWrites = true;
+  const snapshot = buildTrackingSnapshot(row());
+
+  assert.equal(manager.subscribe("customer-id", snapshot, response), true);
+  assert.equal(manager.subscriberCount, 1);
+  assert.equal(
+    response.chunks.filter(chunk => chunk.startsWith("event: complete\n")).length,
+    0
+  );
+
+  for (const subscriber of manager.subscribers.values()) {
+    manager.finishSubscriber(subscriber);
+  }
+
+  assert.equal(manager.subscriberCount, 1);
+  assert.equal(response.writableEnded, false);
+
+  response.blockWrites = false;
+  response.emit("drain");
+
+  const completeEvents = response.chunks
+    .filter(chunk => chunk.startsWith("event: complete\n"));
+  assert.equal(completeEvents.length, 1);
+  assert.equal(response.writableEnded, true);
+  assert.equal(manager.subscriberCount, 0);
+  assert.equal(response.listenerCount("drain"), 0);
+});
+
+test("disconnect while terminal completion waits for drain cleans all state", () => {
+  const manager = new OrderTrackingStreamManager(async () => []);
+  const response = new FakeResponse();
+  response.blockWrites = true;
+  const snapshot = buildTrackingSnapshot(row());
+
+  assert.equal(manager.subscribe("customer-id", snapshot, response), true);
+  for (const subscriber of manager.subscribers.values()) {
+    manager.finishSubscriber(subscriber);
+  }
+
+  assert.equal(manager.subscriberCount, 1);
+  response.emit("close");
+  assert.equal(manager.subscriberCount, 0);
+  assert.equal(response.listenerCount("drain"), 0);
+  assert.equal(response.writableEnded, false);
+});
+
 test("one polling query batches subscribed orders and emits changed state", async () => {
   let resolveLoaded;
   const loaded = new Promise(resolve => { resolveLoaded = resolve; });
@@ -193,6 +239,39 @@ test("one polling query batches subscribed orders and emits changed state", asyn
     first.emit("close");
     second.emit("close");
   }
+});
+
+test("slow tracking consumers retain only the latest pending snapshot", async () => {
+  let status = "READY_FOR_DISPATCH";
+  const manager = new OrderTrackingStreamManager(async requests =>
+    requests.map(request => row({
+      order_id: request.orderId,
+      order_status: status,
+      last_location_at: new Date()
+    }))
+  );
+  const response = new FakeResponse();
+  response.blockWrites = true;
+  const snapshot = buildTrackingSnapshot(row());
+
+  assert.equal(manager.subscribe("customer-id", snapshot, response), true);
+  assert.equal(response.listenerCount("drain"), 1);
+  status = "ASSIGNED";
+  await manager.pollSubscribers();
+  status = "PICKED_UP";
+  await manager.pollSubscribers();
+
+  response.blockWrites = false;
+  response.emit("drain");
+
+  const trackingEvents = response.chunks
+    .filter(chunk => chunk.startsWith("event: tracking\n"))
+    .map(chunk => JSON.parse(chunk.split("\ndata: ")[1].trim()));
+  assert.equal(trackingEvents.length, 1);
+  assert.equal(trackingEvents[0].status, "PICKED_UP");
+  response.emit("close");
+  assert.equal(manager.subscriberCount, 0);
+  assert.equal(response.listenerCount("drain"), 0);
 });
 
 test("terminal initial snapshots are sent and closed without subscribing", () => {
