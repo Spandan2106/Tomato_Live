@@ -30,7 +30,6 @@ SELECT id, rider_id, status, expires_at FROM dispatch_offers
  WHERE order_id = '<order-id>' ORDER BY created_at;
 SELECT rider_id, status, assigned_capacity FROM assignments
  WHERE order_id = '<order-id>';
-SELECT r.id, r.current_load, r.max_capacity, r.availability_status
 ```powershell
 npm run test:dispatch
 npm run test:lifecycle
