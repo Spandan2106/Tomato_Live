@@ -131,6 +131,7 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
            id, availability_status, max_capacity, approved,
            latest_latitude, latest_longitude, last_location_at
          )
+         VALUES ($1,$2,5,$3,0,0,clock_timestamp())`,
       );
     };
 
