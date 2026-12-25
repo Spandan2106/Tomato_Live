@@ -4,6 +4,7 @@ import {
   register,
   login
 } from "../controllers/auth.controller";
+import {
   loginRateLimit,
   registrationRateLimit
 } from "../middleware/auth-rate-limit.middleware";
