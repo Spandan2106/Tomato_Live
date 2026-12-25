@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+const corsOrigins = (process.env.CORS_ORIGINS ?? "")
   .split(",")
   .map(origin => origin.trim())
   .filter(Boolean);
