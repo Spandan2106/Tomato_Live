@@ -75,6 +75,7 @@ export const acceptDispatchOffer = async (
       return "RIDER_INACTIVE";
     }
 
+    if (!rider.approved) {
       await client.query("ROLLBACK");
       return "RIDER_NOT_APPROVED";
     }
