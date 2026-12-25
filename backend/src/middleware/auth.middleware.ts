@@ -63,6 +63,7 @@ export const authenticate = async (
       });
     }
 
+
     req.user = {
       id: user.id,
       name: user.name,
