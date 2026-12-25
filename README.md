@@ -6,7 +6,6 @@ Tomato Live is designed around the following core workflow:
 
 1. A customer creates an order.
 2. The dispatch system finds nearby riders who are eligible and available.
-3. The backend assigns the order safely, ensuring that a rider is not over capacity and an order is not assigned twice.
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
 single city. PostgreSQL is the source of truth for users, orders, offers and
 ```
