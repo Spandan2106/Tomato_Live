@@ -114,6 +114,7 @@ The initial release is acceptable when:
 
 The stated 50,000-orders-per-day requirement has not been validated with load
 testing. No production capacity claim should be inferred from functional tests.
+
 ## 9. Out of scope for the initial submission
 
 - Multi-city routing and multi-region deployment.
