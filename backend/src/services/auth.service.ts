@@ -37,6 +37,7 @@ export const registerUser = async (input: RegisterInput) => {
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AuthServiceError("Name must not exceed 120 characters", 400);
   }
 
   if (
