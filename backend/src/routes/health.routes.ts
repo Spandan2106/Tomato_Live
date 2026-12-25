@@ -26,6 +26,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+    success: ready,
     dependencies
   });
 });
