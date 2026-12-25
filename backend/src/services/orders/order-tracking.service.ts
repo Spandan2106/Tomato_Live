@@ -170,7 +170,6 @@ export class OrderTrackingStreamManager {
     }
 
     if (isTerminal(snapshot.status)) {
-      response.write(frame("complete", { orderId: snapshot.orderId }));
       response.end();
       return true;
     }
