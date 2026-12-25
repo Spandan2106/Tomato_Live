@@ -31,7 +31,6 @@ SELECT id, rider_id, status, expires_at FROM dispatch_offers
 SELECT rider_id, status, assigned_capacity FROM assignments
  WHERE order_id = '<order-id>';
 SELECT r.id, r.current_load, r.max_capacity, r.availability_status
- FROM riders r JOIN assignments a ON a.rider_id = r.id
 ```powershell
 npm run test:dispatch
 npm run test:lifecycle
