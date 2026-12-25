@@ -161,7 +161,6 @@ The locking order is consistent within each transaction. Dispatch integration te
   required for `ADMIN` and approved `RIDER` accounts.
 - Authorize customers to track only their own orders.
 - Authorize riders to update only their own location and permitted order state.
-- Rate limiting for sensitive or frequently called endpoints is not currently configured.
 - Avoid exposing internal errors, database details or credentials.
 - Use HTTPS in deployed environments.
 
