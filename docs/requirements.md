@@ -112,6 +112,7 @@ The initial release is acceptable when:
 - Rider location and ETA information can be updated during an active delivery.
 - Automated tests cover the critical business rules and concurrency cases.
 
+The stated 50,000-orders-per-day requirement has not been validated with load
 ## 9. Out of scope for the initial submission
 
 - Multi-city routing and multi-region deployment.
