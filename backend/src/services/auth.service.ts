@@ -37,6 +37,7 @@ export const registerUser = async (input: RegisterInput) => {
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    email.length > 320 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   ) {
     throw new AuthServiceError("Invalid email address", 400);
