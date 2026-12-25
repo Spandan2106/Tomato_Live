@@ -1,27 +1,27 @@
 # Tomato Live — PostgreSQL Database Schema
 
-**Document status:** Phase 1 implemented  
+**Document status:** Current implementation  
 **Database:** PostgreSQL  
-**Migration:** [`backend/database/migrations/001_initial_schema.sql`](../backend/database/migrations/001_initial_schema.sql)
+**Migrations:** [`backend/database/migrations/`](../backend/database/migrations/) (001–008)
 
 ## 1. Design principles
 
-- PostgreSQL is the source of truth for users, riders, orders, assignments and durable dispatch state.
+- PostgreSQL is the source of truth for users, riders, orders, assignments, offers and durable dispatch state.
 - All timestamps use `TIMESTAMPTZ` and default to the PostgreSQL server clock.
 - UUIDs are generated with PostgreSQL's `pgcrypto` extension.
 - Capacity is represented as a positive abstract numeric unit. `orders.required_capacity` is the authoritative amount reserved for an assignment; order items can describe how that amount was derived.
-- Redis may later cache rider locations and candidate sets, but assignment eligibility is revalidated in PostgreSQL.
-- BullMQ may later use `dispatch_attempts` for durable job/attempt context; queue state is not treated as the source of truth.
+- Dispatch candidates are currently ranked with a PostgreSQL Haversine query; Redis is used by BullMQ for dispatch job transport.
+- Queue state is not the source of truth. Outbox events and dispatch attempts are persisted in PostgreSQL.
 
 ## 2. Tables and relationships
 
 ### `users`
 
-Stores customer and rider identities. `role` is constrained to `CUSTOMER` or `RIDER`; email uniqueness is case-insensitive through `users_email_lower_uidx`. A user can place many orders. Rider-specific operational data lives in the one-to-one `riders` table.
+Stores customer and rider identities. `role` is constrained to `CUSTOMER` or `RIDER`; email uniqueness is case-insensitive through `users_email_lower_uidx`. Migration 007 adds `password_hash`, which the application writes for registrations and reads for login. A user can place many orders. Rider-specific operational data lives in the one-to-one `riders` table.
 
 ### `riders`
 
-Uses the user's UUID as both primary key and foreign key. It stores availability, maximum capacity, committed current load, and the latest durable location snapshot. `current_load` must never be negative or exceed `max_capacity`. The latest snapshot gives the system a recovery source if Redis is unavailable or restarted.
+Uses the user's UUID as both primary key and foreign key. It stores availability, maximum capacity, committed current load, and the latest durable location snapshot. `current_load` must never be negative or exceed `max_capacity`. The latest snapshot is durable in PostgreSQL; rider location is not cached in Redis.
 
 ### `orders`
 
@@ -33,15 +33,31 @@ Stores the order's item/load breakdown. It is intentionally separate from the as
 
 ### `assignments`
 
-Stores current and historical rider/order relationships. An order may have historical records, but the partial unique index `assignments_one_active_order_uidx` permits only one row with `status = 'ACTIVE'` for an order. `assigned_capacity` is a snapshot of the amount added to the rider's load.
+Stores current and historical rider/order relationships. An order may have historical records, but the partial unique index `assignments_one_active_order_uidx` permits only one row with `status = 'ACTIVE'` for an order. `assigned_capacity` is a snapshot of the amount added to the rider's load. Completion or pre-pickup cancellation ends the assignment and releases this amount transactionally.
 
 ### `rider_locations`
 
-Stores durable location history with both rider-reported time and server receive time. Redis can later be used for fast GEO lookup while this table remains the durable fallback/history.
+Stores durable location history with both rider-reported time and server receive time.
 
 ### `dispatch_attempts`
 
-Records dispatch job attempts and outcomes (`STARTED`, `ASSIGNED`, `NO_RIDER`, or `FAILED`). `(job_id, attempt_number)` is unique, which supports idempotent retry bookkeeping for future BullMQ workers.
+Records dispatch job attempts and outcomes (`STARTED`, `ASSIGNED`, `NO_RIDER`, or `FAILED`). `(job_id, attempt_number)` is unique.
+
+### `dispatch_offers`
+
+Stores expiring rider offers and their response state. Partial unique indexes allow only one pending offer per order/rider and one accepted offer per order.
+
+### `dispatch_outbox`
+
+Stores order-created and redispatch events for reliable publication to BullMQ. Pending events are claimed in batches with `FOR UPDATE SKIP LOCKED`; publisher failures are retried.
+
+### `idempotency_keys`
+
+Stores each customer's order-creation key, request hash and replayable response. A unique constraint prevents duplicate orders for a key.
+
+### `dispatch_job_failures`
+
+Stores terminal BullMQ dispatch failures for operational inspection.
 
 ## 3. Important constraints and indexes
 
@@ -51,22 +67,24 @@ Records dispatch job attempts and outcomes (`STARTED`, `ASSIGNED`, `NO_RIDER`, o
 - `orders_dispatch_queue_idx` accelerates lookup of ready-to-dispatch orders.
 - `riders_availability_idx` supports filtering available riders by operational load fields; `riders_last_location_idx` supports freshness checks.
 - `assignments_one_active_order_uidx` is the database-level duplicate-assignment guard.
+- `dispatch_offers_one_pending_order_rider_uidx` and `dispatch_offers_one_accepted_order_uidx` guard offer uniqueness.
+- `dispatch_offers_pending_expiry_idx` accelerates the expiration worker's frequent scan for due pending offers.
+- `dispatch_outbox_redispatch_round_uidx` deduplicates redispatch rounds.
+- `idempotency_keys` has a unique `(customer_id, idempotency_key)` constraint.
 - `assignments_rider_status_idx` supports active-work and capacity queries by rider.
-- Rider location and dispatch attempt indexes support latest-location and recovery queries.
+- Rider location, outbox, dispatch attempt and failure indexes support polling and recovery queries.
+
+Migration 007 adds the nullable `users.password_hash` column required by registration/login. Migration 008 adds the partial index used by the offer-expiration poll.
 
 ## 4. Safe assignment transaction
 
-Phase 1 does not implement dispatch. Future dispatch code must use one PostgreSQL transaction and a consistent lock order:
+Dispatch locks the order, selects the five nearest eligible riders, then locks and revalidates rider and user rows before inserting offers. Acceptance locks order and rider before inserting the active assignment and incrementing load. Pickup changes the order state without releasing capacity. Delivery or eligible customer cancellation locks the order, assignment and rider, ends the assignment, updates order state and releases `assigned_capacity` in one transaction. The database partial unique index remains the final guard against duplicate active assignments.
 
-1. Lock the order with `SELECT ... FOR UPDATE` and confirm it is `READY_FOR_DISPATCH`.
-2. Lock the candidate rider with `SELECT ... FOR UPDATE` and re-check active user status, availability, location freshness and capacity.
-3. Insert the `ACTIVE` assignment.
-4. Increment `riders.current_load` and update availability if the rider becomes full.
-5. Update the order to `ASSIGNED`.
-6. Commit all changes together; roll back on any failure.
+Order creation, its idempotency record and the `ORDER_CREATED` outbox row commit together. The publisher claims pending outbox rows atomically and uses stable BullMQ job IDs so publication retries do not create duplicate dispatch jobs.
 
-The unique partial index remains the final database guard if two workers race. A retry must re-read durable assignment state rather than assuming that a prior job failed.
+## 5. Current boundaries
 
-## 5. Deliberate Phase 1 boundaries
-
-There is no dispatch algorithm, Redis integration, BullMQ worker, API implementation, event log, or status-transition service in this phase. Those layers must use this schema rather than bypassing PostgreSQL.
+- Rider candidate lookup currently uses PostgreSQL straight-line distance; no road-network or traffic routing is used.
+- Assignment capacity is a numeric application unit; the business meaning must be agreed with the client.
+- PostgreSQL schema constraints bound `current_load`, but the exact aggregate equality between load and all active assignment capacities is maintained by application transactions rather than a database trigger.
+- The database migration adds `password_hash` as nullable to remain compatible with existing populated schemas. Login rejects accounts without a usable stored hash; production deployments should verify legacy accounts before migration rollout.
