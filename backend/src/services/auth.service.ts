@@ -53,7 +53,6 @@ export const registerUser = async (input: RegisterInput) => {
 
   if (
     input.role === "RIDER" &&
-    (!Number.isFinite(input.maxCapacity) || (input.maxCapacity ?? 0) <= 0)
   if (input.role !== "CUSTOMER") {
     throw new AuthServiceError(
       "Public registration is limited to customer accounts",
