@@ -69,6 +69,7 @@ export const processDispatch = async (
          INNER JOIN users rider_user ON rider_user.id = r.id
          WHERE r.id = ANY($1::uuid[])
            AND rider_user.is_active = TRUE
+           AND r.approved = TRUE
            AND r.availability_status = 'AVAILABLE'
            AND r.latest_latitude IS NOT NULL
            AND r.latest_longitude IS NOT NULL
