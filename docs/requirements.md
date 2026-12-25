@@ -55,6 +55,7 @@ A frontend is optional in the assignment; the API and backend behaviour are the 
 10. An order with no eligible rider remains unassigned and can be retried or surfaced for operational handling.
 11. A rider must be approved by an operator before rider operations or dispatch
     are permitted.
+12. Public registration must not grant `RIDER` or `ADMIN` privileges.
 
 ## 5. Non-functional requirements
 
