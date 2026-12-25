@@ -78,6 +78,7 @@ These are implementation assumptions, not facts explicitly guaranteed by the pro
 - Each rider has a maximum carrying capacity and a current assigned load.
 - Rider availability and latest location are updated by the rider application or a trusted simulator.
 - Distance is initially calculated from coordinates; road-network routing may be added if an ETA provider is available.
+- “Nearest” currently means straight-line Haversine distance, not road travel
 
 ## 7. Edge cases to test
 
