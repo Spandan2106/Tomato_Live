@@ -36,7 +36,6 @@ export const registerUser = async (input: RegisterInput) => {
     throw new AuthServiceError("All required fields must be provided", 400);
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   if (name.length > 120) {
     throw new AuthServiceError("Name must not exceed 120 characters", 400);
   }
