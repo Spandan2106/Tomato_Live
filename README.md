@@ -2,6 +2,7 @@
 
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
 single city. PostgreSQL is the source of truth for users, orders, offers and
+  pickup and delivery.
 - Idempotency keys, an outbox publisher, a dispatch worker and an offer
   expiration/recovery worker.
 - Customer-owned SSE tracking with current snapshots, approximate ETA,
