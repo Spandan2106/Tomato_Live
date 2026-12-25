@@ -15,7 +15,6 @@ Tomato Live is designed around the following core workflow:
 
 
 - Backend: Node.js + Express
-- Fast location lookup and shared ephemeral state: Redis
 - Background jobs: BullMQ
 - Live customer updates: Server-Sent Events (SSE)
 - Containers: Docker and Docker Compose
