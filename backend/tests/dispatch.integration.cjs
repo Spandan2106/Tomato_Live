@@ -77,6 +77,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       const id = await user("RIDER");
       await appPool.query(`INSERT INTO riders(id, availability_status, max_capacity, approved,
         latest_latitude, latest_longitude, last_location_at)
+        VALUES ($1,'AVAILABLE',$2,$3,$4,0,clock_timestamp())`,
       return id;
     };
     const orderInput = {
