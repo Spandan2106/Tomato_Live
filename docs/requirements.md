@@ -80,6 +80,7 @@ These are implementation assumptions, not facts explicitly guaranteed by the pro
 - Distance is initially calculated from coordinates; road-network routing may be added if an ETA provider is available.
 - “Nearest” currently means straight-line Haversine distance, not road travel
   time.
+- Authentication uses one-day JWT access tokens and database-backed role
 
 ## 7. Edge cases to test
 
