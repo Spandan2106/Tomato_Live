@@ -177,7 +177,6 @@ The implementation provides:
 - Console logs with order/dispatch identifiers and worker errors.
 - Durable dispatch attempt and terminal failure records.
 
-Metrics, Redis readiness reporting and structured centralized logging are not implemented.
 
 ## 9. Deployment view
 
