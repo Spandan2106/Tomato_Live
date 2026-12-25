@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+const trustProxyHops = process.env.TRUST_PROXY_HOPS === undefined
   ? 0
   : Number(process.env.TRUST_PROXY_HOPS);
 if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) {
