@@ -48,6 +48,7 @@ export const authenticate = async (
       email: string;
       role: UserRole;
       is_active: boolean;
+      rider_approved: boolean | null;
     }>(
       `SELECT users.id, users.name, users.email, users.role, users.is_active,
               riders.approved AS rider_approved
