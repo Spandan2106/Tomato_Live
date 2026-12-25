@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+}
 app.set("trust proxy", trustProxyHops);
 
 const corsOrigins = (process.env.CORS_ORIGINS ?? "")
