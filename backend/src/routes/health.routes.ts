@@ -26,6 +26,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+
   res.status(ready ? 200 : 503).json({
     success: ready,
     dependencies
