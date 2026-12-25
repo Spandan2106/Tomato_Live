@@ -11,7 +11,6 @@ Set `TEST_DATABASE_URL` to a disposable PostgreSQL database with permission to c
 Start the API, publisher, dispatch worker and expiration worker in separate PowerShell terminals using the commands in the project handoff. Use a customer session and two rider sessions from the test environment. Give both riders fresh locations and sufficient capacity using the rider endpoints.
 
 1. Create an order with `POST /api/orders`, a unique `Idempotency-Key`, and a body containing `deliveryLatitude`, `deliveryLongitude`, and `items` with `name`, `quantity` and `capacityUnits`. Record its ID.
-2. Inspect `dispatch_outbox` for its `ORDER_CREATED` row changing from `PENDING` to `PUBLISHED`. Check the publisher and worker output.
 The dispatch and lifecycle integration suites require a PostgreSQL database
 named `tomato_live_test`. Set `TEST_DATABASE_URL` to that isolated database
 before running them. The suites create a randomly named schema, apply all
