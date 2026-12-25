@@ -172,7 +172,6 @@ The locking order is consistent within each transaction. Dispatch integration te
 
 The implementation provides:
 
-- API liveness at `/health` and PostgreSQL readiness at `/health/db`.
 - Console logs with order/dispatch identifiers and worker errors.
 - Durable dispatch attempt and terminal failure records.
 
