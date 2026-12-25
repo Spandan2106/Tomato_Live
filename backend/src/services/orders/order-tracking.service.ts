@@ -54,6 +54,7 @@ interface TrackingSubscriber {
   heartbeat?: NodeJS.Timeout;
   maxDuration?: NodeJS.Timeout;
   blocked: boolean;
+  pendingData?: string;
   closed: boolean;
   onClose: () => void;
   onError: () => void;
