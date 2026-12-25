@@ -174,6 +174,43 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     await createRider(activeRiderId, "AVAILABLE");
     await createRider(otherRiderId, "OFFLINE");
     await createRider(inactiveRiderId, "AVAILABLE");
+    await createRider(unapprovedRiderId, "AVAILABLE", false);
+
+    const publicRiderRegistration = await fetch(`${authBaseUrl}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Unapproved Registration",
+        email: randomUUID() + "@example.test",
+        password: "test-password-" + randomUUID(),
+        role: "RIDER",
+        maxCapacity: 5
+      })
+    });
+    assert.equal(publicRiderRegistration.status, 403);
+
+    const publicAdminRegistration = await fetch(`${authBaseUrl}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Unapproved Admin",
+        email: randomUUID() + "@example.test",
+        password: "test-password-" + randomUUID(),
+        role: "ADMIN"
+      })
+    });
+    assert.equal(publicAdminRegistration.status, 403);
+
+    const unapprovedOffers = await fetch(`${baseUrl}/offers`, {
+      headers: {
+        Authorization: `Bearer ${token(unapprovedRiderId, "RIDER")}`
+      }
+    });
+    assert.equal(unapprovedOffers.status, 403);
+    assert.equal(
+      (await unapprovedOffers.json()).message,
+      "Rider account is pending approval"
+    );
 
     const activeToken = token(activeRiderId, "RIDER");
     const otherRiderToken = token(otherRiderId, "RIDER");
