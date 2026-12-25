@@ -35,6 +35,7 @@ SELECT r.id, r.current_load, r.max_capacity, r.availability_status
  WHERE a.order_id = '<order-id>';
 SELECT job_id, attempt_number, status, reason, completed_at FROM dispatch_attempts
  WHERE order_id = '<order-id>' ORDER BY started_at;
+npm run test:tracking
 ```
 
 The tracking unit tests do not require PostgreSQL. Integration tests report
