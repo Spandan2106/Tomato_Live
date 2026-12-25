@@ -7,7 +7,6 @@ import {
 
 const router = Router();
 
-router.post("/register", register);
 router.post("/register", registrationRateLimit, register);
 router.post("/login", loginRateLimit, login);
 
