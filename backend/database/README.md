@@ -47,3 +47,4 @@ ORDER BY conrelid::regclass::text, conname;
 
 Future dispatch code must run the assignment decision in one transaction. It should lock the order first and the candidate rider second using `SELECT ... FOR UPDATE`, re-check that the order is `READY_FOR_DISPATCH`, re-check rider availability and capacity, insert the `ACTIVE` assignment, increment `riders.current_load`, and update the order to `ASSIGNED` before committing. The partial unique index on `assignments(order_id)` is the final database guard against duplicate active assignments.
 
+transactionally.
