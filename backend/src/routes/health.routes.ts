@@ -27,6 +27,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+    pool.query("SELECT 1"),
     redisConnection.ping()
   ]);
   const dependencies = {
