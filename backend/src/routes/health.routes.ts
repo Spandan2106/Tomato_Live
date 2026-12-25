@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import pool from "../config/database";
+import redisConnection from "../config/redis";
 
 const router = Router();
 
