@@ -170,7 +170,6 @@ export class OrderTrackingStreamManager {
     }
 
     if (isTerminal(snapshot.status)) {
-      response.end();
       return true;
     }
 
