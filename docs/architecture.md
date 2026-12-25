@@ -162,6 +162,7 @@ The locking order is consistent within each transaction. Dispatch integration te
 - Authorize customers to track only their own orders.
 - Authorize riders to update only their own location and permitted order state.
 - Login and registration have IP-based in-memory rate limits; counts are not
+  shared across API instances.
 - Avoid exposing internal errors, database details or credentials.
 - Use HTTPS in deployed environments.
 
