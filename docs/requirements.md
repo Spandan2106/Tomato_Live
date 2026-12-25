@@ -81,6 +81,8 @@ These are implementation assumptions, not facts explicitly guaranteed by the pro
 - “Nearest” currently means straight-line Haversine distance, not road travel
   time.
 - Authentication uses one-day JWT access tokens and database-backed role
+  checks. Public signup is customer-only; trusted operator provisioning creates
+  approved riders and administrators.
 
 ## 7. Edge cases to test
 
