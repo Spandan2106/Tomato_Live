@@ -16,7 +16,6 @@ Tomato Live is designed around the following core workflow:
 
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
 ```text
-│   ├── requirements.md
 │   ├── architecture.md
 │   ├── database-schema.md
 │   ├── api-documentation.md
