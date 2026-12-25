@@ -2,6 +2,12 @@
 
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
 single city. PostgreSQL is the source of truth for users, orders, offers and
+
+## Local development
+
+From `backend`, configure the environment variables listed in
+[the deployment runbook](backend/DEPLOYMENT.md), then run:
+
 ```powershell
 npm install
 npm run dev
