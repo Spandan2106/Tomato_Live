@@ -33,6 +33,7 @@ class FakeResponse extends EventEmitter {
 
   write(chunk) {
     this.chunks.push(chunk);
+    return !this.blockWrites;
   }
 
   end() {
