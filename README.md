@@ -19,6 +19,5 @@ migrations against a populated database. See the [database migration notes](back
 - [Requirements and known validation limits](docs/requirements.md)
 - [Render deployment runbook](backend/DEPLOYMENT.md)
 
-## Local setup
 
 Implementation and local setup instructions will be added after the backend foundation is created. Do not add real credentials to this repository.
