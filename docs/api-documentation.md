@@ -26,6 +26,7 @@
 
 ### `POST /api/v1/auth/register`
 
+Registers a `CUSTOMER`. Public `RIDER` and `ADMIN` registration is rejected.
 
 ### `POST /api/v1/auth/login`
 
