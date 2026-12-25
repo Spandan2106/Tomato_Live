@@ -170,6 +170,7 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     const activeRiderId = await createUser("RIDER");
     const otherRiderId = await createUser("RIDER");
     const inactiveRiderId = await createUser("RIDER");
+    const unapprovedRiderId = await createUser("RIDER");
     await createRider(activeRiderId, "AVAILABLE");
     await createRider(otherRiderId, "OFFLINE");
     await createRider(inactiveRiderId, "AVAILABLE");
