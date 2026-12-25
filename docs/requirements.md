@@ -1,6 +1,5 @@
 # Tomato Live — Requirements
 
-**Document status:** Initial draft  
 **Project type:** Backend engineering assignment  
 **Deployment context:** One city  
 **Scale stated in problem:** 50,000 orders per day
