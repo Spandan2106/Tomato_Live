@@ -128,6 +128,7 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     const createRider = async (userId, availability, approved = true) => {
       await appPool.query(
         `INSERT INTO riders(
+           id, availability_status, max_capacity, approved,
            latest_latitude, latest_longitude, last_location_at
          )
          VALUES ($1,$2,5,0,0,clock_timestamp())`,
