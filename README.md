@@ -2,6 +2,7 @@
 
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
 single city. PostgreSQL is the source of truth for users, orders, offers and
+  release in the same PostgreSQL transaction.
 - Operator-provisioned administrators and approved riders. Public registration
   creates customer accounts only.
 - Nearest eligible rider selection, expiring offers, transactional acceptance,
