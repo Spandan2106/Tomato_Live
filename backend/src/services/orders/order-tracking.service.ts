@@ -56,6 +56,7 @@ interface TrackingSubscriber {
   blocked: boolean;
   pendingData?: string;
   terminalData?: string;
+  terminalQueued: boolean;
   closed: boolean;
   onClose: () => void;
   onError: () => void;
