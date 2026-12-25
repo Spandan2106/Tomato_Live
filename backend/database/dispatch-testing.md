@@ -23,7 +23,6 @@ Start the API, publisher, dispatch worker and expiration worker in separate Powe
 Useful inspection queries, substituting the test order UUID for `<order-id>`:
 
 ```sql
-SELECT id, status, required_capacity FROM orders WHERE id = '<order-id>';
 ```powershell
 npm run test:dispatch
 npm run test:lifecycle
