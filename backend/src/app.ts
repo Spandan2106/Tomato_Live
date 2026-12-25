@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) {
   throw new Error("TRUST_PROXY_HOPS must be a non-negative integer");
 }
 app.set("trust proxy", trustProxyHops);
