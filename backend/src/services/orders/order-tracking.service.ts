@@ -60,6 +60,7 @@ interface TrackingSubscriber {
   closed: boolean;
   onClose: () => void;
   onError: () => void;
+  onDrain: () => void;
 }
 
 export const buildTrackingSnapshot = (
