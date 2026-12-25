@@ -92,6 +92,7 @@ export const loginUser = async (input: LoginInput) => {
       400
     );
   }
+  if (Buffer.byteLength(password, "utf8") > 72) {
     throw new AuthServiceError("Invalid email or password", 401);
   }
 
