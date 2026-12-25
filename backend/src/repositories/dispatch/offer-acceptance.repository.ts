@@ -75,6 +75,7 @@ export const acceptDispatchOffer = async (
       return "RIDER_INACTIVE";
     }
 
+      return "RIDER_NOT_APPROVED";
     }
 
     const offerResult = await client.query(
