@@ -16,7 +16,6 @@ Tomato Live is designed around the following core workflow:
 
 - Backend: Node.js + Express
 Tomato Live is a backend-focused order dispatch and live-tracking service for a
-
 ## Repository structure
 
 ```text
