@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 
 const app = express();
 
+  .split(",")
   .map(origin => origin.trim())
   .filter(Boolean);
 
