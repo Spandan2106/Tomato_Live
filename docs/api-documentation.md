@@ -178,7 +178,6 @@ the same `404 Order not found` response for an unknown order and an order owned
 by another customer. A non-customer role receives `403`.
 
 Browser `EventSource` cannot set a Bearer header. Use a fetch-based streaming
-client; do not put access tokens in the URL.
 client that sends the `Authorization` header and parses SSE frames; do not put
 access tokens in the URL. Reconnect by opening a new authenticated fetch stream;
 the first event is a current snapshot.
