@@ -89,7 +89,6 @@ returns `409`. Unknown and non-owned orders return the same `404`.
 
 ## 5. Riders
 
-All rider routes require an active authenticated `RIDER` account.
 All rider routes require an active, approved authenticated `RIDER` account.
 Pending approval receives `403`. Dispatch candidate selection and offer
 acceptance independently recheck rider approval in PostgreSQL.
