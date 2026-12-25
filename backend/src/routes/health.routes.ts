@@ -27,6 +27,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+  ]);
   const dependencies = {
     postgres: database.status === "fulfilled" ? "ok" : "unavailable",
     redis: redis.status === "fulfilled" ? "ok" : "unavailable"
