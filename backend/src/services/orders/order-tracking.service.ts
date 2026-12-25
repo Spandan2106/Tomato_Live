@@ -170,6 +170,36 @@ export class OrderTrackingStreamManager {
     }
 
     if (isTerminal(snapshot.status)) {
+      const finishInitialTerminal = () => {
+        if (!response.destroyed && !response.writableEnded) {
+          response.end();
+        }
+      };
+      const onInitialSnapshotDrain = () => {
+        if (!response.write(frame("complete", { orderId: snapshot.orderId }))) {
+          response.once("drain", finishInitialTerminal);
+        } else {
+          finishInitialTerminal();
+        }
+      };
+
+      if (!response.write(frame("snapshot", snapshot))) {
+        response.once("drain", onInitialSnapshotDrain);
+        response.once("close", () => {
+          response.removeListener("drain", onInitialSnapshotDrain);
+          response.removeListener("drain", finishInitialTerminal);
+        });
+        return true;
+      }
+
+      if (!response.write(frame("complete", { orderId: snapshot.orderId }))) {
+        response.once("drain", finishInitialTerminal);
+        response.once("close", () => {
+          response.removeListener("drain", finishInitialTerminal);
+        });
+      } else {
+        finishInitialTerminal();
+      }
       return true;
     }
 
@@ -178,15 +208,21 @@ export class OrderTrackingStreamManager {
       orderId: snapshot.orderId,
       response,
       lastSnapshot: JSON.stringify(snapshot),
+      blocked: false,
+      terminalQueued: false,
       closed: false,
       onClose: () => {},
-      onError: () => {}
+      onError: () => {},
+      onDrain: () => {}
     };
 
     subscriber.onClose = () => this.removeSubscriber(subscriber);
     subscriber.onError = () => this.removeSubscriber(subscriber);
+    subscriber.onDrain = () => this.flushPending(subscriber);
     response.once("close", subscriber.onClose);
     response.once("error", subscriber.onError);
+    this.subscribers.set(this.nextSubscriberId++, subscriber);
+    this.write(subscriber, frame("snapshot", snapshot));
     subscriber.heartbeat = setInterval(() => {
       this.write(subscriber, ": keepalive\n\n");
     }, HEARTBEAT_INTERVAL_MS);
@@ -194,7 +230,6 @@ export class OrderTrackingStreamManager {
       this.finishSubscriber(subscriber, "stream_timeout");
     }, MAX_STREAM_DURATION_MS);
 
-    this.subscribers.set(this.nextSubscriberId++, subscriber);
     this.startPolling();
     return true;
   }
@@ -274,11 +309,58 @@ export class OrderTrackingStreamManager {
     const data = reason
       ? { orderId: subscriber.orderId, reason }
       : { orderId: subscriber.orderId };
-    this.write(subscriber, frame("complete", data));
+    if (subscriber.terminalQueued) {
+      return;
+    }
+
+    const terminalData = frame("complete", data);
+    subscriber.terminalQueued = true;
+    subscriber.terminalData = terminalData;
+
+    if (subscriber.blocked) {
+      subscriber.pendingData = terminalData;
+      return;
+    }
+
+    if (!this.writeTerminal(subscriber, terminalData)) {
+      return;
+    }
+  }
+
+  private writeTerminal(
+    subscriber: TrackingSubscriber,
+    terminalData: string
+  ): boolean {
+    if (
+      subscriber.closed ||
+      subscriber.response.destroyed ||
+      subscriber.response.writableEnded
+    ) {
+      this.removeSubscriber(subscriber);
+      return false;
+    }
+
+    try {
+      if (!subscriber.response.write(terminalData)) {
+        subscriber.blocked = true;
+        subscriber.pendingData = terminalData;
+        subscriber.response.once("drain", subscriber.onDrain);
+        return false;
+      }
+    } catch (error) {
+      console.error("Order tracking stream terminal write failed:", error);
+      this.removeSubscriber(subscriber);
+      if (!subscriber.response.destroyed) {
+        subscriber.response.destroy();
+      }
+      return false;
+    }
+
     this.removeSubscriber(subscriber);
     if (!subscriber.response.destroyed && !subscriber.response.writableEnded) {
       subscriber.response.end();
     }
+    return true;
   }
 
   private write(subscriber: TrackingSubscriber, data: string): void {
@@ -291,11 +373,43 @@ export class OrderTrackingStreamManager {
       return;
     }
 
+    if (subscriber.blocked) {
+      if (!data.startsWith(": keepalive")) {
+        subscriber.pendingData = data;
+      }
+      return;
+    }
+
     try {
-      subscriber.response.write(data);
+      if (!subscriber.response.write(data)) {
+        subscriber.blocked = true;
+        subscriber.response.once("drain", subscriber.onDrain);
+      }
     } catch (error) {
       console.error("Order tracking stream write failed:", error);
       this.removeSubscriber(subscriber);
+      if (!subscriber.response.destroyed) {
+        subscriber.response.destroy();
+      }
+    }
+  }
+
+  private flushPending(subscriber: TrackingSubscriber): void {
+    if (subscriber.closed) {
+      return;
+    }
+
+    subscriber.blocked = false;
+    const pendingData = subscriber.pendingData;
+    subscriber.pendingData = undefined;
+    subscriber.response.removeListener("drain", subscriber.onDrain);
+    if (subscriber.terminalQueued && pendingData) {
+      subscriber.terminalData = pendingData;
+      this.writeTerminal(subscriber, pendingData);
+      return;
+    }
+    if (pendingData) {
+      this.write(subscriber, pendingData);
     }
   }
 
@@ -313,6 +427,8 @@ export class OrderTrackingStreamManager {
     }
     subscriber.response.removeListener("close", subscriber.onClose);
     subscriber.response.removeListener("error", subscriber.onError);
+    subscriber.response.removeListener("drain", subscriber.onDrain);
+    subscriber.pendingData = undefined;
 
     for (const [id, current] of this.subscribers) {
       if (current === subscriber) {
