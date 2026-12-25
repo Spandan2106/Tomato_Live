@@ -164,6 +164,7 @@ The locking order is consistent within each transaction. Dispatch integration te
 - Login and registration have IP-based in-memory rate limits; counts are not
   shared across API instances.
 - Configure CORS with the `CORS_ORIGINS` allowlist. An empty value disables
+  cross-origin browser access.
 - Avoid exposing internal errors, database details or credentials.
 - Use HTTPS in deployed environments.
 
