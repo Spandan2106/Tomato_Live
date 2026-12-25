@@ -2,7 +2,7 @@
 
 **Document status:** Current implementation  
 **Database:** PostgreSQL  
-**Migrations:** [`backend/database/migrations/`](../backend/database/migrations/) (001–008)
+**Migrations:** [`backend/database/migrations/`](../backend/database/migrations/) (001–009)
 
 ## 1. Design principles
 
@@ -17,11 +17,11 @@
 
 ### `users`
 
-Stores customer and rider identities. `role` is constrained to `CUSTOMER` or `RIDER`; email uniqueness is case-insensitive through `users_email_lower_uidx`. Migration 007 adds `password_hash`, which the application writes for registrations and reads for login. A user can place many orders. Rider-specific operational data lives in the one-to-one `riders` table.
+Stores customer, rider and administrator identities. `role` is constrained to `CUSTOMER`, `RIDER` or `ADMIN`; email uniqueness is case-insensitive through `users_email_lower_uidx`. Migration 007 adds `password_hash`, which the application writes for registrations and reads for login. Public registration creates customers only. Trusted operator provisioning creates administrators and riders.
 
 ### `riders`
 
-Uses the user's UUID as both primary key and foreign key. It stores availability, maximum capacity, committed current load, and the latest durable location snapshot. `current_load` must never be negative or exceed `max_capacity`. The latest snapshot is durable in PostgreSQL; rider location is not cached in Redis.
+Uses the user's UUID as both primary key and foreign key. It stores approval state, availability, maximum capacity, committed current load, and the latest durable location snapshot. New rider rows default to unapproved. Existing rider rows also receive the unapproved default when migration 009 adds the column and must be explicitly reviewed and approved by an operator. `current_load` must never be negative or exceed `max_capacity`. The latest snapshot is durable in PostgreSQL; rider location is not cached in Redis.
 
 ### `orders`
 
@@ -74,11 +74,11 @@ Stores terminal BullMQ dispatch failures for operational inspection.
 - `assignments_rider_status_idx` supports active-work and capacity queries by rider.
 - Rider location, outbox, dispatch attempt and failure indexes support polling and recovery queries.
 
-Migration 007 adds the nullable `users.password_hash` column required by registration/login. Migration 008 adds the partial index used by the offer-expiration poll.
+Migration 007 adds the nullable `users.password_hash` column required by registration/login. Migration 008 adds the partial index used by the offer-expiration poll. Migration 009 permits the `ADMIN` role and adds the rider approval flag.
 
 ## 4. Safe assignment transaction
 
-Dispatch locks the order, selects the five nearest eligible riders, then locks and revalidates rider and user rows before inserting offers. Acceptance locks order and rider before inserting the active assignment and incrementing load. Pickup changes the order state without releasing capacity. Delivery or eligible customer cancellation locks the order, assignment and rider, ends the assignment, updates order state and releases `assigned_capacity` in one transaction. The database partial unique index remains the final guard against duplicate active assignments.
+Dispatch locks the order, selects the five nearest active, approved, available riders with fresh locations, then locks and revalidates rider and user rows before inserting offers. Acceptance independently rechecks approval, activity, offer expiry, order state, location and capacity while holding order/rider locks. It then inserts the active assignment and increments load. Pickup changes the order state without releasing capacity. Delivery or eligible customer cancellation locks the order, assignment and rider, ends the assignment, updates order state and releases `assigned_capacity` in one transaction. The database partial unique index remains the final guard against duplicate active assignments.
 
 Order creation, its idempotency record and the `ORDER_CREATED` outbox row commit together. The publisher claims pending outbox rows atomically and uses stable BullMQ job IDs so publication retries do not create duplicate dispatch jobs.
 
