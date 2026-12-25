@@ -58,6 +58,10 @@ export const acceptOfferController = async (
         status: 403,
         message: "You are not authorized to accept this offer"
       },
+      RIDER_NOT_APPROVED: {
+        status: 403,
+        message: "Rider account is pending approval"
+      },
       INSUFFICIENT_CAPACITY: {
         status: 409,
         message: "Insufficient rider capacity"
