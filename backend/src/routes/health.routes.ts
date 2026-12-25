@@ -26,6 +26,7 @@ router.get("/db", async (req, res) => {
   }
 });
 
+  if (!ready) {
     console.error("Readiness check failed:", dependencies);
   }
 
