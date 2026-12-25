@@ -1,14 +1,5 @@
 # Dispatch integration testing
 
-Use a disposable PostgreSQL database and a dedicated Redis instance. Apply migrations 001 through 005 in order, then configure the backend environment for those instances. Migration 005 supplies the idempotency table referenced by order creation when it is absent. Existing installations should confirm their table matches the order repository before deploying.
-
-## Automated PostgreSQL checks
-
-Set `TEST_DATABASE_URL` to a disposable PostgreSQL database with permission to create schemas, then run `npm run test:dispatch` from `backend`. The test creates and removes a randomly named schema. It exercises order creation, concurrent dispatch and acceptance, capacity contention, expiration, and the shared retry limit. Without the variable it reports a skipped test. PostgreSQL 13 or newer is required for built-in `gen_random_uuid()`.
-
-## End-to-end manual checks
-
-
 The dispatch and lifecycle integration suites require a PostgreSQL database
 named `tomato_live_test`. Set `TEST_DATABASE_URL` to that isolated database
 before running them. The suites create a randomly named schema, apply all
