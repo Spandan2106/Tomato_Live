@@ -20,7 +20,6 @@ Start the API, publisher, dispatch worker and expiration worker in separate Powe
 8. Make riders unavailable and allow retries to run. Count all `ORDER_REDISPATCH` rows for that order, including the expired-offer round. The count must stop at five and the order must remain `READY_FOR_DISPATCH`. Check the worker's stop message.
 9. Interrupt and restart the publisher and dispatch worker in the test environment. Check that pending outbox rows recover, repeated jobs do not duplicate offers, and interrupted attempts do not remain `STARTED` indefinitely.
 
-Useful inspection queries, substituting the test order UUID for `<order-id>`:
 Run from `backend`:
 
 ```powershell
