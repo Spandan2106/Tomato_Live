@@ -16,7 +16,6 @@ migrations against a populated database. See the [database migration notes](back
 - [API documentation](docs/api-documentation.md)
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
-- [API documentation](docs/api-documentation.md)
 - [ER diagram](docs/diagrams/er-diagram.md)
 
 ## Local setup
