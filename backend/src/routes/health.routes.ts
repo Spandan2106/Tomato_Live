@@ -27,6 +27,8 @@ router.get("/db", async (req, res) => {
   }
 });
 
+  const ready = database.status === "fulfilled" && redis.status === "fulfilled";
+
   if (!ready) {
     console.error("Readiness check failed:", dependencies);
   }
