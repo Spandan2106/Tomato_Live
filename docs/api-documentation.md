@@ -40,6 +40,19 @@ and an access token in `data`; do not log or place the token in a URL.
 Returns the active authenticated user's profile. Inactive users are rejected by
 authentication middleware.
 
+Rider and administrator accounts are provisioned by a trusted operator using
+`npm run provision:user` after the database migrations have been applied. The
+command creates a rider/admin or approves an existing rider; new-account
+password input is hidden. New riders are approved but offline; the rider must
+log in, submit a fresh location, and choose `AVAILABLE` before dispatch
+eligibility. Riders present before migration 009 remain unapproved until
+explicitly reviewed and approved. Public account registration cannot grant
+`ADMIN` privileges.
+
+Login is limited to 20 requests per 15 minutes per API process/IP; registration
+is limited to 8 per 15 minutes per API process/IP. The limiter uses the
+in-memory default store, so its counts are not shared across API instances.
+
 ## 3. Health
 
 ### `GET /health`
@@ -50,6 +63,12 @@ Liveness endpoint; returns `200` while the API process is serving requests.
 
 Checks PostgreSQL connectivity and returns `503` if the query fails. It does not
 check Redis.
+
+### `GET /health/ready`
+
+Checks PostgreSQL and Redis connectivity and returns `503` if either check
+fails. It does not prove that the outbox publisher, dispatch worker or offer
+expiration worker is running.
 
 ## 4. Orders
 
@@ -242,3 +261,9 @@ are not supported.
 - The abstract capacity unit must be agreed with the frontend/domain model.
 - `TRACKING_AVERAGE_SPEED_KMH` should be configured for the deployment; ETA remains straight-line and approximate.
 - SSE event replay and reconnect cursor strategy are not implemented; reconnects receive a current snapshot.
+- Set `CORS_ORIGINS` to a comma-separated allowlist of browser origins. If it is
+  unset or empty, cross-origin browser access is disabled.
+- `TRUST_PROXY_HOPS` defaults to `0`; configure it for the known deployment
+  proxy chain so IP-based rate limiting sees client addresses correctly.
+- Database and Redis endpoints and authentication secrets must be configured
+  in the deployment environment.
