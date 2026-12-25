@@ -73,6 +73,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       [randomUUID() + "@example.test", role]
     )).rows[0].id;
     const customer = await user("CUSTOMER");
+    const rider = async (latitude, capacity, approved = true) => {
       const id = await user("RIDER");
       await appPool.query(`INSERT INTO riders(id, availability_status, max_capacity,
         latest_latitude, latest_longitude, last_location_at)
