@@ -188,6 +188,7 @@ The initial deployment may use separate Render services for the API and worker, 
 
 - Define the capacity unit with the frontend/domain model.
 - Configure CORS origins, database and Redis endpoints per deployment.
+- Provision administrator and rider accounts through the operator-only
 - Configure `TRACKING_AVERAGE_SPEED_KMH`; current ETA is straight-line and not traffic-aware.
 - The default five-minute rider location freshness and 30-second future-skew allowance should be reviewed against operational needs.
 - No historical SSE replay, request rate limiting, worker health endpoint, or load-test evidence is present.
