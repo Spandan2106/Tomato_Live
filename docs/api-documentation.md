@@ -27,6 +27,7 @@
 ### `POST /api/v1/auth/register`
 
 Registers a `CUSTOMER`. Public `RIDER` and `ADMIN` registration is rejected.
+Passwords must contain at least eight characters and no more than 72 UTF-8
 
 ### `POST /api/v1/auth/login`
 
