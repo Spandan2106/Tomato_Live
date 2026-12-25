@@ -142,6 +142,7 @@ test("tracking stream subscriptions are capped per customer", () => {
 
 test("terminal complete event is delivered after drain and before close", () => {
   const manager = new OrderTrackingStreamManager(async () => []);
+  const response = new FakeResponse();
 test("one polling query batches subscribed orders and emits changed state", async () => {
   let resolveLoaded;
   const loaded = new Promise(resolve => { resolveLoaded = resolve; });
