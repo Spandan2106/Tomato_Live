@@ -13,7 +13,6 @@ Tomato Live is designed around the following core workflow:
 ## Project status
 
 
-## Planned technology
 
 - Backend: Node.js + Express
 - Primary database: PostgreSQL
