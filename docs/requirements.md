@@ -46,6 +46,7 @@ A frontend is optional in the assignment; the API and backend behaviour are the 
 1. An order can have at most one current active rider assignment.
 2. A rider can receive an assignment only if the rider is active, available and has sufficient remaining capacity.
 3. The assignment decision must be committed in PostgreSQL using a transaction and concurrency-safe locking/constraints.
+4. PostgreSQL ranks rider candidates and is authoritative for assignment eligibility. Redis is used by BullMQ for job transport.
 5. A job may be delivered more than once. Dispatch processing must therefore be idempotent.
 6. A failed or delayed background job must not cause an order to be silently lost. The system needs retry and recovery handling.
 7. Location data may be stale. The backend must apply a freshness rule before treating a rider as a nearby candidate.
