@@ -63,6 +63,7 @@ export const authenticate = async (
       });
     }
 
+        message: "Rider account is pending approval"
       });
     }
 
