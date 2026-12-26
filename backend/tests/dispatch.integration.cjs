@@ -68,7 +68,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const present = new Set(tables.rows.map(row => row.tablename));
     for (const name of ["users", "riders", "orders", "order_items", "assignments",
       "dispatch_attempts", "dispatch_offers", "dispatch_outbox", "dispatch_job_failures",
-      "idempotency_keys", "menu_items"]) {
+      "idempotency_keys", "menu_items", "payments", "payment_webhook_events"]) {
       assert.ok(present.has(name), `Missing isolated table: ${name}`);
     }
 
@@ -91,9 +91,19 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       deliveryLongitude: 0,
       items: [{ menuItemId: burger, quantity: 1 }]
     };
+    const { processPaymentWebhook } = require("../src/services/payments/payment-webhook.service");
     const order = async key => {
       const result = await createOrder(customer, key, orderInput);
       assert.equal(result.type, "CREATED");
+      assert.equal(result.response.paymentStatus, "PENDING");
+      const paid = await processPaymentWebhook({
+        id: "dispatch-pay-" + randomUUID(),
+        type: "payment.succeeded",
+        orderId: result.response.data.id,
+        amount: result.response.data.totalAmount,
+        normalizedAmount: Number(result.response.data.totalAmount).toFixed(2)
+      });
+      assert.equal(paid.type, "PROCESSED");
       return result.response.data.id;
     };
     const offers = async id => (await appPool.query(

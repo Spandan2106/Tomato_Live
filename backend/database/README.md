@@ -19,6 +19,7 @@ For a **new, empty database**, apply each migration exactly once in order:
 009_rider_approval.sql
 010_menu_pricing.sql
 011_restaurant_actor_role.sql
+012_payments_and_webhooks.sql
 ```
 
 From PowerShell in `backend`, with `DATABASE_URL` set to the intended database:
@@ -43,6 +44,11 @@ Migration `009` permits the `ADMIN` role and adds `riders.approved` defaulting
 to false for both existing and new rows. Review existing rider identities and
 approve only authorized accounts through the operator provisioning command.
 Migration `011` permits the evaluator-only `RESTAURANT` actor role.
+Migration `012` adds `orders.payment_status` / `orders.paid_at`, creates
+`payments` and `payment_webhook_events`, and adds a `NOT VALID` check
+constraint `orders_paid_before_dispatch_ck` so new/updated rows cannot move
+beyond `CREATED` or `CANCELLED` unless `payment_status = 'PAID'`. Historical
+rows in populated databases are not mutated.
 
 ## Testing safety
 

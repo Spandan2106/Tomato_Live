@@ -32,6 +32,7 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
   const previousDatabaseUrl = process.env.DATABASE_URL;
   const previousJwtSecret = process.env.JWT_SECRET;
   const previousEvalEnabled = process.env.EVAL_ENABLED;
+  const previousWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET;
 
   try {
     client = await admin.connect();
@@ -53,9 +54,11 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
     process.env.DATABASE_URL = databaseUrl.toString();
     process.env.JWT_SECRET = "eval-test-" + randomUUID();
     process.env.EVAL_ENABLED = "false";
+    process.env.PAYMENT_WEBHOOK_SECRET = "eval-webhook-" + randomUUID();
     appPool = require("../src/config/database").default;
     const express = require("express");
     const app = express();
+    app.use("/api/payments", require("../src/routes/payments/payment.routes").default);
     app.use(express.json());
     app.use("/api/eval", require("../src/routes/eval.routes").default);
     app.use("/api/riders", require("../src/routes/riders/rider.routes").default);
@@ -175,8 +178,31 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
     const createdOrder = await orderResponse.json();
     assert.equal(createdOrder.id, createdOrder.data.id);
     assert.equal(createdOrder.status, "CREATED");
+    assert.equal(createdOrder.paymentStatus, "PENDING");
     assert.equal(createdOrder.totalAmount, createdOrder.data.totalAmount);
     assert.ok(createdOrder.totalAmount > 0);
+
+    const { computeWebhookSignature } = require("../src/utils/payment-webhook-signature");
+    const paymentRaw = Buffer.from(JSON.stringify({
+      id: "eval-pay-" + randomUUID(),
+      type: "payment.succeeded",
+      data: { order_id: createdOrder.id, amount: createdOrder.totalAmount }
+    }));
+    const paymentTimestamp = Math.floor(Date.now() / 1000);
+    const paymentSig = computeWebhookSignature(
+      paymentTimestamp,
+      paymentRaw,
+      process.env.PAYMENT_WEBHOOK_SECRET
+    );
+    const paymentResponse = await fetch(`${baseUrl}/api/payments/webhook`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Signature": `t=${paymentTimestamp},v1=${paymentSig}`
+      },
+      body: paymentRaw
+    });
+    assert.equal(paymentResponse.status, 200);
 
     const { processDispatch } = require(
       "../src/repositories/dispatch/dispatch.repository"
@@ -284,6 +310,8 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
         else process.env.JWT_SECRET = previousJwtSecret;
         if (previousEvalEnabled === undefined) delete process.env.EVAL_ENABLED;
         else process.env.EVAL_ENABLED = previousEvalEnabled;
+        if (previousWebhookSecret === undefined) delete process.env.PAYMENT_WEBHOOK_SECRET;
+        else process.env.PAYMENT_WEBHOOK_SECRET = previousWebhookSecret;
       }
     }
   }

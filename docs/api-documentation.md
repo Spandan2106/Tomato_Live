@@ -112,12 +112,13 @@ The request uses `deliveryLatitude`, `deliveryLongitude`, and a non-empty
 }
 ```
 
-The initial status is `CREATED`. The order, idempotency response and
-`ORDER_CREATED` outbox event commit together; dispatch is automatically
-published by the background publisher. Repeating the same key and payload
-replays the original response; reusing the key with a different payload
-returns `409`. The response includes `id`, `status`, and `totalAmount` at the
-top level as well as the existing `data` object.
+The initial status is `CREATED` and `paymentStatus` is `PENDING`. The order
+and idempotency response commit together; the `ORDER_CREATED` dispatch outbox
+event is **not** queued until a verified `payment.succeeded` webhook is
+processed for the order. Repeating the same key and payload replays the
+original response; reusing the key with a different payload returns `409`. The
+response includes `id`, `status`, `paymentStatus`, and `totalAmount` at the top
+level as well as the existing `data` object.
 
 ### `GET /api/orders/:id`
 
@@ -138,6 +139,84 @@ Compatibility route for the assigned authenticated rider. Accepts only
 transactional assignment lifecycle checks as the dedicated rider pickup and
 completion routes. Delivery must follow pickup; this route cannot assign an
 order or bypass offer acceptance.
+
+## 4.1 Payments webhook
+
+### `POST /api/payments/webhook`
+
+Receives signed payment status events from the payment provider and updates
+payment/order state transactionally. Apply migration
+`012_payments_and_webhooks.sql` and configure `PAYMENT_WEBHOOK_SECRET` in the
+API environment before enabling this endpoint.
+
+Required header:
+
+```text
+X-Signature: t=<unix_seconds>,v1=<hex_hmac_sha256>
+```
+
+The signature is computed as HMAC-SHA256 over the exact wire payload bytes
+`<timestamp>.<raw_request_body>` using `PAYMENT_WEBHOOK_SECRET` and verified
+with timing-safe comparison (`crypto.timingSafeEqual`). The route uses raw byte
+parsing before JSON parsing so signatures are never checked against a
+re-serialized body. Requests with missing, malformed, invalid, or stale/future
+timestamps outside `PAYMENT_WEBHOOK_TOLERANCE_SECONDS` (default `300`) are
+rejected with `401`.
+
+Request body (`Content-Type: application/json`):
+
+```json
+{
+  "id": "event-id",
+  "type": "payment.succeeded",
+  "data": {
+    "order_id": "order-uuid",
+    "amount": 159
+  }
+}
+```
+
+Supported event types: `payment.succeeded` and `payment.failed`.
+
+- `id` must be a non-empty string (1–255 characters). Duplicate event IDs with
+  the same normalized payload return `200` with `"duplicate": true` without
+  reapplying state changes. Reusing an event ID with a different payload returns
+  `409`.
+- `data.order_id` must be a valid UUID matching an existing order (`404` if
+  missing).
+- `data.amount` must be a positive finite number with at most two decimal places
+  and must exactly match the stored `orders.total_amount` (`409` on mismatch or
+  missing order total).
+- On `payment.succeeded` for an unpaid `CREATED` order, the server inserts a
+  `SUCCEEDED` record into `payments`, sets `orders.payment_status = 'PAID'`,
+  sets `orders.paid_at`, transitions `orders.status` to `READY_FOR_DISPATCH`,
+  inserts the `ORDER_CREATED` row into `dispatch_outbox`, and marks the webhook
+  event `PROCESSED` in one PostgreSQL transaction.
+- Orders cannot be dispatched, selected as dispatch candidates, or accepted by
+  riders before `payment_status = 'PAID'`.
+- On `payment.failed` for an unpaid `CREATED` order, the server records a
+  `FAILED` payment and sets `orders.payment_status = 'FAILED'` while keeping
+  `orders.status = 'CREATED'` with no dispatch outbox event. A later
+  `payment.failed` event never downgrades an already-paid order.
+- Cancelled orders return `409`; a second distinct `payment.succeeded` event
+  for an already-paid order returns `409`.
+
+Success response:
+
+```json
+{
+  "success": true,
+  "message": "Payment processed and order queued for dispatch",
+  "duplicate": false,
+  "data": {
+    "eventId": "event-id",
+    "orderId": "order-uuid",
+    "orderStatus": "READY_FOR_DISPATCH",
+    "paymentStatus": "PAID",
+    "amount": 159
+  }
+}
+```
 
 ## 5. Riders
 
@@ -346,5 +425,9 @@ are not payment or net-revenue figures.
   unset or empty, cross-origin browser access is disabled.
 - `TRUST_PROXY_HOPS` defaults to `0`; configure it for the known deployment
   proxy chain so IP-based rate limiting sees client addresses correctly.
+- Set `PAYMENT_WEBHOOK_SECRET` on the API service to verify
+  `POST /api/payments/webhook` signatures (returns `503` if unset).
+- `PAYMENT_WEBHOOK_TOLERANCE_SECONDS` defaults to `300` seconds for webhook
+  replay protection.
 - Database and Redis endpoints and authentication secrets must be configured
   in the deployment environment.

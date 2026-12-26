@@ -21,6 +21,7 @@
     "test:provisioning": "node --require tsx/cjs --test tests/provisioning.unit.cjs",
     "test:auth-session": "node --require tsx/cjs --test tests/auth-session.unit.cjs",
     "test:analytics": "node --require tsx/cjs --test tests/admin-analytics.integration.cjs",
+    "test:payment": "node --require tsx/cjs --test tests/payment-webhook.unit.cjs tests/payment-webhook.integration.cjs",
     "worker:publisher": "tsx watch src/workers/outbox-publisher.worker.ts",
     "worker:dispatch": "tsx watch src/workers/dispatch.worker.ts",
     "worker:expiration": "tsx watch src/workers/offer-expiration.worker.ts"

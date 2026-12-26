@@ -52,6 +52,7 @@ export const createOrderController = async (
         ...result.response,
         id: result.response.data.id,
         status: result.response.data.status,
+        paymentStatus: result.response.data.paymentStatus,
         totalAmount: result.response.data.totalAmount
       });
 

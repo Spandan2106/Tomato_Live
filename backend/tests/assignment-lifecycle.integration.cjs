@@ -141,10 +141,10 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     const createOrder = async customerId => (
       await appPool.query(
         `INSERT INTO orders(
-           customer_id,status,required_capacity,
+           customer_id,status,payment_status,paid_at,required_capacity,
            delivery_latitude,delivery_longitude
          )
-        VALUES ($1,'READY_FOR_DISPATCH',1,0,0) RETURNING id`,
+        VALUES ($1,'READY_FOR_DISPATCH','PAID',clock_timestamp(),1,0,0) RETURNING id`,
         [customerId]
       )
     ).rows[0].id;

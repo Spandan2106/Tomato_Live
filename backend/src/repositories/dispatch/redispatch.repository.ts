@@ -47,6 +47,7 @@ export const scheduleOrdersForAvailableRider = async (
        ON users.id = riders.id
       AND users.is_active = TRUE
      WHERE orders.status = 'READY_FOR_DISPATCH'
+       AND orders.payment_status = 'PAID'
        AND riders.current_load + orders.required_capacity <= riders.max_capacity
        AND NOT EXISTS (
          SELECT 1

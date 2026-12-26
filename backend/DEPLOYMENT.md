@@ -33,6 +33,8 @@ Set values in Render's environment configuration; do not commit them.
 | `CORS_ORIGINS` | For browser clients | Comma-separated exact allowed origins; empty disables cross-origin access |
 | `TRUST_PROXY_HOPS` | Recommended | Trusted proxy hop count for client IP/rate-limit handling; use the known Render proxy topology |
 | `TRACKING_AVERAGE_SPEED_KMH` | No | Positive finite approximate ETA speed; defaults to `25` |
+| `PAYMENT_WEBHOOK_SECRET` | Yes (for payments) | Shared HMAC-SHA256 secret for verifying `POST /api/payments/webhook` |
+| `PAYMENT_WEBHOOK_TOLERANCE_SECONDS` | No | Replay protection window in seconds; defaults to `300` |
 | `PORT` | Platform-provided | HTTP listen port |
 | `NODE_ENV` | Recommended | Set to `production` for deployed services |
 
@@ -44,7 +46,7 @@ it.
 
 This repository currently has no migration runner or migration-history table.
 For a new, empty database, apply `database/migrations/001_initial_schema.sql`
-through `009_rider_approval.sql` exactly once, in numeric order. The
+through `012_payments_and_webhooks.sql` exactly once, in numeric order. The
 [database README](database/README.md) contains the PowerShell command.
 
 For an existing installation already at migration 008, apply only
@@ -92,6 +94,7 @@ npm run build
 npm run test:dispatch
 npm run test:lifecycle
 npm run test:tracking
+npm run test:payment
 ```
 
 The dispatch and lifecycle suites need `TEST_DATABASE_URL` set to the isolated

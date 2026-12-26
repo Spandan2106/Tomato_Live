@@ -52,6 +52,7 @@ export const findEligibleRiders = async (
 
     WHERE o.id = $1
       AND o.status = 'READY_FOR_DISPATCH'
+      AND o.payment_status = 'PAID'
       AND r.availability_status = 'AVAILABLE'
       AND r.latest_latitude IS NOT NULL
       AND r.latest_longitude IS NOT NULL

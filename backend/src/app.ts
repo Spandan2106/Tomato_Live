@@ -10,6 +10,7 @@ import riderRoutes from "./routes/riders/rider.routes";
 import menuRoutes from "./routes/menu.routes";
 import adminRoutes from "./routes/admin/admin.routes";
 import evalRoutes from "./routes/eval.routes";
+import paymentRoutes from "./routes/payments/payment.routes";
 
 const app = express();
 
@@ -31,6 +32,9 @@ app.use(helmet());
 app.use(cors({
   origin: corsOrigins.length > 0 ? corsOrigins : false
 }));
+
+// Mount payment webhook routes before express.json() to preserve raw request bytes.
+app.use("/api/payments", paymentRoutes);
 
 // Request body parsing
 app.use(express.json({ limit: "100kb" }));

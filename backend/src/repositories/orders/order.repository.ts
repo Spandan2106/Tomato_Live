@@ -6,10 +6,12 @@ interface OrderResponse {
   message: string;
   id: string;
   status: string;
+  paymentStatus: string;
   totalAmount: number | null;
   data: {
     id: string;
     status: string;
+    paymentStatus: string;
     requiredCapacity: number;
     totalAmount: number | null;
     deliveryLatitude: number;
@@ -108,18 +110,19 @@ export const createOrderTransaction = async (
     const requiredCapacity = capacityResult.rows[0].required_capacity;
     const totalAmount = capacityResult.rows[0].total_amount;
 
-    // Create the order.
+    // Create the order in unpaid CREATED state; dispatch is queued only after payment succeeds.
     const orderResult = await client.query(
       `INSERT INTO orders (
          customer_id,
          status,
+         payment_status,
          required_capacity,
          total_amount,
          delivery_latitude,
          delivery_longitude
        )
-       VALUES ($1, 'CREATED', $2, $3, $4, $5)
-       RETURNING id, status, required_capacity,
+       VALUES ($1, 'CREATED', 'PENDING', $2, $3, $4, $5)
+       RETURNING id, status, payment_status, required_capacity,
                  delivery_latitude, delivery_longitude, created_at`,
       [
         customerId,
@@ -150,31 +153,17 @@ export const createOrderTransaction = async (
       });
     }
 
-    // Save the dispatch event in the same transaction as the order.
-    await client.query(
-      `INSERT INTO dispatch_outbox (
-         order_id,
-         event_type,
-         payload
-       )
-       VALUES ($1, 'ORDER_CREATED', $2::jsonb)`,
-      [
-        order.id,
-        JSON.stringify({
-          orderId: order.id
-        })
-      ]
-    );
-
     const response: OrderResponse = {
       success: true,
       message: "Order created successfully",
       id: order.id,
       status: order.status,
+      paymentStatus: order.payment_status,
       totalAmount: Number(totalAmount),
       data: {
         id: order.id,
         status: order.status,
+        paymentStatus: order.payment_status,
         requiredCapacity: Number(order.required_capacity),
         totalAmount: Number(totalAmount),
         deliveryLatitude: Number(order.delivery_latitude),
@@ -192,7 +181,7 @@ export const createOrderTransaction = async (
       [order.id, JSON.stringify(response), customerId, idempotencyKey]
     );
 
-    // Commit order, items, idempotency record, and outbox event together.
+    // Commit order, items, and idempotency record together.
     await client.query("COMMIT");
 
     return { type: "CREATED", response };
@@ -213,6 +202,8 @@ export const getOrderById = async (
     `SELECT
        id,
        status,
+       payment_status,
+       paid_at,
        required_capacity,
        total_amount,
        delivery_latitude,
@@ -240,6 +231,8 @@ export const getOrderById = async (
   return {
     id: order.id,
     status: order.status,
+    paymentStatus: order.payment_status,
+    paidAt: order.paid_at ? order.paid_at.toISOString() : null,
     requiredCapacity: Number(order.required_capacity),
     totalAmount: order.total_amount === null ? null : Number(order.total_amount),
     deliveryLatitude: Number(order.delivery_latitude),

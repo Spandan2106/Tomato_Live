@@ -39,7 +39,7 @@ export const acceptDispatchOffer = async (
     const orderId = offerOrderResult.rows[0].order_id;
 
     const orderResult = await client.query(
-      `SELECT id, status, required_capacity
+      `SELECT id, status, payment_status, required_capacity
        FROM orders
        WHERE id = $1
        FOR UPDATE`,
@@ -110,7 +110,7 @@ export const acceptDispatchOffer = async (
       return "OFFER_EXPIRED";
     }
 
-    if (order.status !== "READY_FOR_DISPATCH") {
+    if (order.status !== "READY_FOR_DISPATCH" || order.payment_status !== "PAID") {
       await client.query("ROLLBACK");
       return "ORDER_NOT_AVAILABLE";
     }
