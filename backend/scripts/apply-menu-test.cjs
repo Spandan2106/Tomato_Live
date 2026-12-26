@@ -1,3 +1,4 @@
+  } finally {
     await client.end();
   }
 }
