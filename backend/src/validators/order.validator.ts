@@ -29,12 +29,5 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
       return { success: false, message: "Each item needs a valid menu ID and quantity from 1 to 100" };
     }
   }
-
-  return {
-    success: true,
-    data: {
-      deliveryLatitude: latitude,
-      deliveryLongitude: longitude,
-      items: items.map((item) => {
-        const currentItem = item as Record<string, unknown>;
+  return { success: true, data: { deliveryLatitude, deliveryLongitude, items: validated } };
 };
