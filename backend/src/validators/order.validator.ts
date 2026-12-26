@@ -21,20 +21,12 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
   const seen = new Set<string>();
   const validated: CreateOrderInput["items"] = [];
   for (const item of items) {
-    if (!item || typeof item !== "object") {
-      return { success: false, message: "Invalid order item" };
-    }
-
-    const currentItem = item as Record<string, unknown>;
-
-    if (
-      typeof currentItem.name !== "string" ||
-      currentItem.name.trim().length === 0
-    ) {
-      return { success: false, message: "Each item must have a valid name" };
-    }
-
-    if (
+    if (!item || typeof item !== "object") return { success: false, message: "Invalid menu item" };
+    const { menuItemId, quantity } = item as Record<string, unknown>;
+    if (typeof menuItemId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(menuItemId) ||
+        typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
+      return { success: false, message: "Each item needs a valid menu ID and quantity from 1 to 100" };
     }
   }
 
