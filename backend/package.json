@@ -13,6 +13,7 @@
     "provision:user": "node dist/scripts/provision-user.js",
     "typecheck": "tsc --noEmit",
     "test:dispatch": "node --require tsx/cjs --test tests/dispatch.integration.cjs",
+    "migrate:menu:test": "node scripts/apply-menu-test.cjs",
     "test:lifecycle": "node --require tsx/cjs --test tests/assignment-lifecycle.integration.cjs",
     "test:tracking": "node --require tsx/cjs --test tests/tracking.unit.cjs tests/tracking.integration.cjs",
     "test:provisioning": "node --require tsx/cjs --test tests/provisioning.unit.cjs",
