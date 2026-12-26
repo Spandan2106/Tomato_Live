@@ -9,6 +9,11 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     return { success: false, message: "Invalid request body" };
   }
   const { deliveryLatitude, deliveryLongitude, items } = body as Record<string, unknown>;
+  if (typeof deliveryLatitude !== "number" || !Number.isFinite(deliveryLatitude) ||
+      deliveryLatitude < -90 || deliveryLatitude > 90 ||
+      typeof deliveryLongitude !== "number" || !Number.isFinite(deliveryLongitude) ||
+      deliveryLongitude < -180 || deliveryLongitude > 180) {
+    return { success: false, message: "Invalid delivery coordinates" };
   }
 
   if (
