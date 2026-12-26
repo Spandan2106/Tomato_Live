@@ -35,7 +35,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     }
 
     if (
-    ) {
       return { success: false, message: "Item capacity must be greater than zero" };
     }
   }
