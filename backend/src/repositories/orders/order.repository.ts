@@ -8,6 +8,7 @@ interface OrderResponse {
     id: string;
     status: string;
     requiredCapacity: number;
+    totalAmount: number | null;
     deliveryLatitude: number;
     deliveryLongitude: number;
     createdAt: string;
@@ -15,6 +16,9 @@ interface OrderResponse {
       name: string;
       quantity: number;
       capacityUnits: number;
+      menuItemId: string | null;
+      unitPrice: number | null;
+      lineTotal: number | null;
     }[];
   };
 }
@@ -23,6 +27,8 @@ type CreateOrderResult =
   | { type: "CREATED"; response: OrderResponse }
   | { type: "REPLAYED"; response: OrderResponse }
   | { type: "CONFLICT" };
+
+export class MenuItemUnavailableError extends Error {}
 
 export const createOrderTransaction = async (
   customerId: string,
@@ -76,17 +82,28 @@ export const createOrderTransaction = async (
       return { type: "REPLAYED", response };
     }
 
-    // Calculate total capacity using PostgreSQL numeric arithmetic.
+    // Lock the catalogue rows until the price and capacity snapshots are saved.
+    const menuIds = input.items.map(item => item.menuItemId);
+    const menu = await client.query(
+      `SELECT id FROM menu_items WHERE id = ANY($1::uuid[]) AND is_available
+       ORDER BY id FOR SHARE`,
+      [menuIds]
+    );
+    if (menu.rowCount !== menuIds.length) {
+      throw new MenuItemUnavailableError("A selected menu item is unavailable");
+    }
+
+    // Use PostgreSQL numeric arithmetic for both capacity and INR totals.
     const capacityResult = await client.query(
-      `SELECT SUM(
-         (item->>'quantity')::integer *
-         (item->>'capacityUnits')::numeric
-       ) AS required_capacity
-       FROM jsonb_array_elements($1::jsonb) AS item`,
+      `SELECT SUM(m.capacity_units * x.quantity) AS required_capacity,
+              SUM(m.price * x.quantity) AS total_amount
+       FROM jsonb_to_recordset($1::jsonb) AS x("menuItemId" uuid, quantity integer)
+       JOIN menu_items m ON m.id = x."menuItemId"`,
       [JSON.stringify(input.items)]
     );
 
     const requiredCapacity = capacityResult.rows[0].required_capacity;
+    const totalAmount = capacityResult.rows[0].total_amount;
 
     // Create the order.
     const orderResult = await client.query(
@@ -94,15 +111,17 @@ export const createOrderTransaction = async (
          customer_id,
          status,
          required_capacity,
+         total_amount,
          delivery_latitude,
          delivery_longitude
        )
-       VALUES ($1, 'CREATED', $2, $3, $4)
+       VALUES ($1, 'CREATED', $2, $3, $4, $5)
        RETURNING id, status, required_capacity,
                  delivery_latitude, delivery_longitude, created_at`,
       [
         customerId,
         requiredCapacity,
+        totalAmount,
         input.deliveryLatitude,
         input.deliveryLongitude
       ]
@@ -110,14 +129,22 @@ export const createOrderTransaction = async (
 
     const order = orderResult.rows[0];
 
-    // Insert all order items.
+    const pricedItems: OrderResponse["data"]["items"] = [];
     for (const item of input.items) {
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO order_items
-          (order_id, name, quantity, capacity_units)
-         VALUES ($1, $2, $3, $4)`,
-        [order.id, item.name, item.quantity, item.capacityUnits]
+          (order_id, menu_item_id, name, quantity, capacity_units, unit_price, line_total)
+         SELECT $1, id, name, $3::integer, capacity_units, price, price * $3::integer
+         FROM menu_items WHERE id = $2
+         RETURNING menu_item_id, name, quantity, capacity_units, unit_price, line_total`,
+        [order.id, item.menuItemId, item.quantity]
       );
+      const row = inserted.rows[0];
+      pricedItems.push({
+        menuItemId: row.menu_item_id, name: row.name, quantity: row.quantity,
+        capacityUnits: Number(row.capacity_units), unitPrice: Number(row.unit_price),
+        lineTotal: Number(row.line_total)
+      });
     }
 
     // Save the dispatch event in the same transaction as the order.
@@ -143,10 +170,11 @@ export const createOrderTransaction = async (
         id: order.id,
         status: order.status,
         requiredCapacity: Number(order.required_capacity),
+        totalAmount: Number(totalAmount),
         deliveryLatitude: Number(order.delivery_latitude),
         deliveryLongitude: Number(order.delivery_longitude),
         createdAt: order.created_at.toISOString(),
-        items: input.items
+        items: pricedItems
       }
     };
 
@@ -180,6 +208,7 @@ export const getOrderById = async (
        id,
        status,
        required_capacity,
+       total_amount,
        delivery_latitude,
        delivery_longitude,
        created_at
@@ -195,7 +224,7 @@ export const getOrderById = async (
   const order = orderResult.rows[0];
 
   const itemsResult = await pool.query(
-    `SELECT name, quantity, capacity_units
+    `SELECT name, quantity, capacity_units, menu_item_id, unit_price, line_total
      FROM order_items
      WHERE order_id = $1
      ORDER BY created_at ASC, id ASC`,
@@ -206,13 +235,17 @@ export const getOrderById = async (
     id: order.id,
     status: order.status,
     requiredCapacity: Number(order.required_capacity),
+    totalAmount: order.total_amount === null ? null : Number(order.total_amount),
     deliveryLatitude: Number(order.delivery_latitude),
     deliveryLongitude: Number(order.delivery_longitude),
     createdAt: order.created_at.toISOString(),
     items: itemsResult.rows.map((item) => ({
       name: item.name,
       quantity: item.quantity,
-      capacityUnits: Number(item.capacity_units)
+      capacityUnits: Number(item.capacity_units),
+      menuItemId: item.menu_item_id,
+      unitPrice: item.unit_price === null ? null : Number(item.unit_price),
+      lineTotal: item.line_total === null ? null : Number(item.line_total)
     }))
   };
 };
