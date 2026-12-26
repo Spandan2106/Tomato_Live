@@ -1,7 +1,6 @@
 export interface CreateOrderItemInput {
   name: string;
   quantity: number;
-  capacityUnits: number;
 }
 
 export interface CreateOrderInput {
