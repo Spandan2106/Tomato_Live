@@ -13,7 +13,6 @@ export function AdminOrdersPage() {
         />
         <Panel>
           <PanelHeader
-            title="All platform orders"
             description="Requires a backend admin orders endpoint"
           />
           <EmptyState
