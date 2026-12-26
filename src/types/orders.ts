@@ -15,21 +15,33 @@ export const ORDER_LIFECYCLE_STEPS: Exclude<OrderStatus, "CANCELLED">[] = [
 ];
 
 export interface OrderItem {
+  menuItemId: string | null;
   name: string;
   quantity: number;
+  capacityUnits: number;
+  unitPrice: number | null;
+  lineTotal: number | null;
+}
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
   capacityUnits: number;
 }
 
 export interface CreateOrderPayload {
   deliveryLatitude: number;
   deliveryLongitude: number;
-  items: OrderItem[];
+  items: { menuItemId: string; quantity: number }[];
 }
 
 export interface Order {
   id: string;
   status: OrderStatus;
   requiredCapacity: number;
+  totalAmount: number | null;
   deliveryLatitude: number;
   deliveryLongitude: number;
   createdAt: string;
