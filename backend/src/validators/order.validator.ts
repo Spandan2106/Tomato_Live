@@ -35,7 +35,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     }
 
     if (
-      typeof currentItem.quantity !== "number" ||
       !Number.isInteger(currentItem.quantity) ||
       currentItem.quantity <= 0
     ) {
