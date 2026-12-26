@@ -130,7 +130,6 @@ export function AdminOverviewPage() {
 
             <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <Terminal className="mt-0.5 h-4 w-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
                 <Terminal className="mt-0.5 h-4 w-4 text-[var(--status-success)] shrink-0" aria-hidden="true" />
                 <div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">
