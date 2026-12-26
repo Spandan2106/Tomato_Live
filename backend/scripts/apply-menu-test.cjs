@@ -1,3 +1,4 @@
+}
 
 main().catch(error => {
   // Do not print connection details.
