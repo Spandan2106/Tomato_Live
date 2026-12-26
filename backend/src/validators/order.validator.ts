@@ -5,7 +5,7 @@ type ValidationResult =
   | { success: false; message: string };
 
 export const validateCreateOrder = (body: unknown): ValidationResult => {
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { success: false, message: "Invalid request body" };
   }
   const { deliveryLatitude, deliveryLongitude, items } = body as Record<string, unknown>;
