@@ -18,6 +18,7 @@ export const getPendingRiderOffers = async (riderId: string) => {
       AND offer.status = 'PENDING'
       AND offer.expires_at > CURRENT_TIMESTAMP
       AND orders.status = 'READY_FOR_DISPATCH'
+      AND orders.payment_status = 'PAID'
     ORDER BY offer.created_at ASC
     `,
     [riderId]

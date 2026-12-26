@@ -209,6 +209,11 @@ export const processPaymentWebhookTransaction = async (
           }
         };
       } else {
+        if (order.status !== "CREATED") {
+          await client.query("ROLLBACK");
+          return { type: "INVALID_ORDER_STATE" };
+        }
+
         await client.query(
           `INSERT INTO payments (
              order_id,
@@ -222,7 +227,7 @@ export const processPaymentWebhookTransaction = async (
           [order.id, event.id, event.normalizedAmount]
         );
 
-        await client.query(
+        const updatedOrder = await client.query(
           `UPDATE orders
            SET payment_status = 'FAILED',
                updated_at = CURRENT_TIMESTAMP
@@ -231,6 +236,10 @@ export const processPaymentWebhookTransaction = async (
              AND payment_status IN ('PENDING', 'FAILED')`,
           [order.id]
         );
+
+        if (updatedOrder.rowCount !== 1) {
+          throw new Error("Order state changed during payment failure update");
+        }
 
         response = {
           success: true,

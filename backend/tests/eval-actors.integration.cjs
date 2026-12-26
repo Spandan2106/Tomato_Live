@@ -145,7 +145,7 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${assignedRider.token}`,
+          Authorization: `Bearer ${rider.token}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -182,6 +182,18 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
     assert.equal(createdOrder.totalAmount, createdOrder.data.totalAmount);
     assert.ok(createdOrder.totalAmount > 0);
 
+    const { processDispatch } = require(
+      "../src/repositories/dispatch/dispatch.repository"
+    );
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1",
+      [createdOrder.id]
+    )).rows[0].count), 0);
+    assert.equal(
+      (await processDispatch(createdOrder.id, "eval-unpaid-" + randomUUID(), 1)).result,
+      "SKIPPED"
+    );
+
     const { computeWebhookSignature } = require("../src/utils/payment-webhook-signature");
     const paymentRaw = Buffer.from(JSON.stringify({
       id: "eval-pay-" + randomUUID(),
@@ -203,10 +215,11 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
       body: paymentRaw
     });
     assert.equal(paymentResponse.status, 200);
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_CREATED'",
+      [createdOrder.id]
+    )).rows[0].count), 1);
 
-    const { processDispatch } = require(
-      "../src/repositories/dispatch/dispatch.repository"
-    );
     assert.equal(
       (await processDispatch(createdOrder.id, "eval-" + randomUUID(), 1)).result,
       "OFFERS_CREATED"
@@ -254,7 +267,7 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${rider.token}`,
+          Authorization: `Bearer ${assignedRider.token}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ status: "PICKED_UP" })
