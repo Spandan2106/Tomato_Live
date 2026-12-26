@@ -90,7 +90,7 @@ test("support endpoint enforces customer auth, ownership isolation, and loads re
     );
 
     const tokenFor = (sub, role) =>
-      jwt.sign({ sub, role }, jwtSecret, { expiresIn: "1h" });
+      jwt.sign({ userId: sub, role }, jwtSecret, { expiresIn: "1h" });
 
     const unpaidOrderId = (await appPool.query(
       `INSERT INTO orders(customer_id, status, payment_status, payment_required,
@@ -207,3 +207,4 @@ test("support endpoint enforces customer auth, ownership isolation, and loads re
     }
   }
 });
+

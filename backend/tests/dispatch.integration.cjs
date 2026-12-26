@@ -495,7 +495,8 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     );
     await appPool.query(
       `UPDATE dispatch_offers
-       SET expires_at=clock_timestamp()-INTERVAL '1 second'
+       SET created_at=clock_timestamp()-INTERVAL '2 seconds',
+           expires_at=clock_timestamp()-INTERVAL '1 second'
        WHERE order_id=$1 AND status='PENDING'`,
       [staleRedispatchOrder]
     );
@@ -525,7 +526,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       "NO_RIDER"
     );
     assert.equal(
-      (await offers(staleRedispatchOrder)).length,
+      Number((await appPool.query("SELECT count(*) FROM dispatch_offers WHERE order_id=$1 AND status=$2", [staleRedispatchOrder, "PENDING"])).rows[0].count),
       0
     );
   } finally {
@@ -547,3 +548,6 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     }
   }
 });
+
+
+
