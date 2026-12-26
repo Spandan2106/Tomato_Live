@@ -35,7 +35,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     }
 
     if (
-
     if (
       typeof currentItem.capacityUnits !== "number" ||
       !Number.isFinite(currentItem.capacityUnits) ||
