@@ -136,7 +136,6 @@ export function AdminOverviewPage() {
                     Order listing, rider approval, and fleet KPIs
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    No admin REST endpoints exist in this backend version. No synthetic numbers are
                     Real order and rider records are available to authenticated administrators.
                     Rider creation remains provisioned securely via{" "}
                     <code className="font-mono text-[11px]">npm run provision:user</code>.
