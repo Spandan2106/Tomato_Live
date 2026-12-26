@@ -35,7 +35,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     }
 
     if (
-      !Number.isFinite(currentItem.capacityUnits) ||
       currentItem.capacityUnits <= 0
     ) {
       return { success: false, message: "Item capacity must be greater than zero" };
