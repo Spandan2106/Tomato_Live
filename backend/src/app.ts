@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes";
 import userRoutes from "./routes/user.routes";
 import orderRoutes from "./routes/orders/order.routes";
 import riderRoutes from "./routes/riders/rider.routes";
+import adminRoutes from "./routes/admin/admin.routes";
 
 const app = express();
 
