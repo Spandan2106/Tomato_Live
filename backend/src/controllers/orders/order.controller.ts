@@ -50,6 +50,7 @@ export const createOrderController = async (
       .json(result.response);
 
   } catch (error) {
+      res.status(409).json({ success: false, message: error.message });
       return;
     }
     if (error instanceof InvalidIdempotencyKeyError) {
