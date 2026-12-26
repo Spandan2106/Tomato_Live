@@ -23,6 +23,7 @@ export interface GetOrderResponse {
       name: string;
       quantity: number;
       capacityUnits: number;
+      menuItemId: string | null;
       unitPrice: number | null;
       lineTotal: number | null;
     }[];
