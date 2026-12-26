@@ -6,7 +6,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: "0.0.0.0",
-    port: 3000,
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/api": "http://127.0.0.1:5000",
+      "/health": "http://127.0.0.1:5000"
+    },
     allowedHosts: true,
     hmr: false,
     watch: {
