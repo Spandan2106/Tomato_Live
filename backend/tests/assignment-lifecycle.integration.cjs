@@ -32,6 +32,7 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
 
   try {
     client = await admin.connect();
+    assert.equal(database.rows[0].name, "tomato_live_test");
     await client.query(`CREATE SCHEMA "${schema}"`);
     schemaCreated = true;
     await client.query(`SET search_path TO "${schema}", public`);
