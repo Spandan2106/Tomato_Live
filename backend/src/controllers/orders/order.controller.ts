@@ -50,6 +50,7 @@ export const createOrderController = async (
       .json(result.response);
 
   } catch (error) {
+    if (error instanceof MenuItemUnavailableError) {
       res.status(409).json({ success: false, message: error.message });
       return;
     }
