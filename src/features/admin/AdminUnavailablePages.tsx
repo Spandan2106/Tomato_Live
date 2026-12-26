@@ -13,7 +13,6 @@ export function AdminOrdersPage() {
         />
         <Panel>
           <PanelHeader
-            description="Requires a backend admin orders endpoint"
           />
           <EmptyState
             icon={<ClipboardList className="h-5 w-5" />}
