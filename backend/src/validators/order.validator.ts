@@ -18,7 +18,8 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
   if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
     return { success: false, message: "Provide between 1 and 50 menu items" };
   }
-
+  const seen = new Set<string>();
+  const validated: CreateOrderInput["items"] = [];
   for (const item of items) {
     if (!item || typeof item !== "object") {
       return { success: false, message: "Invalid order item" };
