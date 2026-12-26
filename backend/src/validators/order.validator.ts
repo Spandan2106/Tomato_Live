@@ -17,6 +17,7 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
 
   if (
     typeof latitude !== "number" ||
+  const { deliveryLatitude, deliveryLongitude, items } = body as Record<string, unknown>;
   }
 
   if (
