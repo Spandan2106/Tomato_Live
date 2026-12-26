@@ -35,7 +35,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
     }
 
     if (
-      !Number.isInteger(currentItem.quantity) ||
       currentItem.quantity <= 0
     ) {
       return { success: false, message: "Item quantity must be a positive integer" };
