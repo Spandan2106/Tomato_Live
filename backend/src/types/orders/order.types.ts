@@ -1,5 +1,4 @@
 export interface CreateOrderItemInput {
-  name: string;
   menuItemId: string;
   quantity: number;
 }
