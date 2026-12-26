@@ -25,4 +25,3 @@ export interface GetOrderResponse {
       capacityUnits: number;
     }[];
   };
-}}
