@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getCurrentUserApi,
@@ -34,11 +34,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { setActiveUserId, notify } = useNotifications();
+  const sessionVersionRef = useRef(0);
 
   const logout = useCallback(
     (reason?: string) => {
+      sessionVersionRef.current += 1;
       clearStoredToken();
       setUser(null);
+      setIsLoading(false);
       setActiveUserId(null);
       queryClient.clear();
       if (reason) {
@@ -49,9 +52,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      const hadToken = Boolean(getStoredToken());
-      if (hadToken) {
+    setUnauthorizedHandler((rejectedToken) => {
+      if (getStoredToken() === rejectedToken) {
         logout("Your session has expired. Please sign in again.");
       }
     });
@@ -59,8 +61,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [logout]);
 
   const hydrateUser = useCallback(async () => {
+    const sessionVersion = sessionVersionRef.current;
     const token = getStoredToken();
     if (!token) {
+      if (sessionVersion !== sessionVersionRef.current) return null;
+      queryClient.clear();
       setUser(null);
       setActiveUserId(null);
       setIsLoading(false);
@@ -69,23 +74,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const response = await getCurrentUserApi();
+      if (
+        sessionVersion !== sessionVersionRef.current ||
+        getStoredToken() !== token
+      ) {
+        return null;
+      }
       setUser(response.data);
       setActiveUserId(response.data.id);
       return response.data;
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        clearStoredToken();
-        setUser(null);
-        setActiveUserId(null);
-        if (error.status === 401) {
-          setSessionExpiredMessage("Your previous session expired. Please sign in again.");
-        }
+      if (
+        sessionVersion === sessionVersionRef.current &&
+        getStoredToken() === token &&
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403)
+      ) {
+        logout(
+          error.status === 401
+            ? "Your previous session expired. Please sign in again."
+            : undefined
+        );
       }
       return null;
     } finally {
-      setIsLoading(false);
+      if (sessionVersion === sessionVersionRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [setActiveUserId]);
+  }, [logout, queryClient, setActiveUserId]);
 
   useEffect(() => {
     void hydrateUser();
@@ -97,11 +114,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: payload.email.trim().toLowerCase(),
         password: payload.password
       });
+      sessionVersionRef.current += 1;
+      queryClient.clear();
       setStoredToken(response.data.accessToken);
       setUser(response.data.user);
+      setIsLoading(false);
       setActiveUserId(response.data.user.id);
       setSessionExpiredMessage(null);
-      queryClient.clear();
       notify({
         kind: "success",
         category: "account",
@@ -122,11 +141,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password: payload.password,
         role: "CUSTOMER"
       });
+      sessionVersionRef.current += 1;
+      queryClient.clear();
       setStoredToken(response.data.accessToken);
       setUser(response.data.user);
+      setIsLoading(false);
       setActiveUserId(response.data.user.id);
       setSessionExpiredMessage(null);
-      queryClient.clear();
       notify({
         kind: "success",
         category: "account",

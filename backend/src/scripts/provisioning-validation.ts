@@ -1,7 +1,8 @@
 export type ProvisioningAction =
   | "CREATE_RIDER"
   | "CREATE_ADMIN"
-  | "APPROVE_RIDER";
+  | "APPROVE_RIDER"
+  | "RESET_RIDER_PASSWORD";
 
 export const parseProvisioningAction = (
   value: string
@@ -9,7 +10,8 @@ export const parseProvisioningAction = (
   const action = value.trim().toUpperCase();
   return action === "CREATE_RIDER" ||
     action === "CREATE_ADMIN" ||
-    action === "APPROVE_RIDER"
+  action === "APPROVE_RIDER" ||
+  action === "RESET_RIDER_PASSWORD"
     ? action
     : null;
 };

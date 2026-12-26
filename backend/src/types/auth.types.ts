@@ -1,4 +1,4 @@
-export type UserRole = "CUSTOMER" | "RIDER" | "ADMIN";
+export type UserRole = "CUSTOMER" | "RIDER" | "ADMIN" | "RESTAURANT";
 
 export interface RegisterInput {
   name: string;

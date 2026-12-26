@@ -1,10 +1,12 @@
+import { RIDER_LOCATION_FRESHNESS_SECONDS } from "../../constants/rider-location";
+
 export interface Coordinates {
   latitude: number;
   longitude: number;
 }
 
 const EARTH_RADIUS_KM = 6371;
-const MAX_LOCATION_AGE_MS = 5 * 60 * 1000;
+const MAX_LOCATION_AGE_MS = RIDER_LOCATION_FRESHNESS_SECONDS * 1000;
 const MAX_FUTURE_SKEW_MS = 30 * 1000;
 
 const validCoordinates = (point: Coordinates): boolean =>

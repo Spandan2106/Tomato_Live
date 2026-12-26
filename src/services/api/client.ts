@@ -27,7 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-type UnauthorizedHandler = () => void;
+type UnauthorizedHandler = (rejectedToken: string) => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
@@ -86,15 +86,16 @@ export async function apiRequest<T>(
     Accept: "application/json",
     ...headers
   };
+  let requestToken: string | null = null;
 
   if (body !== undefined && !requestHeaders["Content-Type"]) {
     requestHeaders["Content-Type"] = "application/json";
   }
 
   if (!skipAuth) {
-    const token = getStoredToken();
-    if (token) {
-      requestHeaders.Authorization = `Bearer ${token}`;
+    requestToken = getStoredToken();
+    if (requestToken) {
+      requestHeaders.Authorization = `Bearer ${requestToken}`;
     }
   }
 
@@ -143,8 +144,13 @@ export async function apiRequest<T>(
         ? parsed.message.trim()
         : mapStatusToFallbackMessage(response.status);
 
-    if (response.status === 401 && !skipAuth && !suppressUnauthorizedEvent) {
-      unauthorizedHandler?.();
+    if (
+      response.status === 401 &&
+      !skipAuth &&
+      !suppressUnauthorizedEvent &&
+      requestToken
+    ) {
+      unauthorizedHandler?.(requestToken);
     }
 
     throw new ApiError(

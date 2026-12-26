@@ -178,6 +178,22 @@ export interface AdminRiderRow {
   currentLoad: number | string;
   latestLatitude: number | string | null;
   latestLongitude: number | string | null;
+  locationFresh: boolean;
+}
+
+export interface AdminAnalyticsData {
+  summary: {
+    totalOrders: number;
+    activeOrders: number;
+    deliveredOrders: number;
+    cancelledOrders: number;
+    deliveredOrderValue: string;
+    totalRiders: number;
+    approvedRiders: number;
+    availableRiders: number;
+  };
+  ordersByStatus: { status: string; count: number }[];
+  dailyOrders: { date: string; count: number; orderValue: string }[];
 }
 
 export function getAdminOrdersApi(signal?: AbortSignal) {
@@ -189,6 +205,13 @@ export function getAdminOrdersApi(signal?: AbortSignal) {
 
 export function getAdminRidersApi(signal?: AbortSignal) {
   return apiRequest<ApiEnvelope<AdminRiderRow[]>>("/api/v1/admin/riders", {
+    method: "GET",
+    signal
+  });
+}
+
+export function getAdminAnalyticsApi(signal?: AbortSignal) {
+  return apiRequest<ApiEnvelope<AdminAnalyticsData>>("/api/v1/admin/analytics", {
     method: "GET",
     signal
   });

@@ -74,10 +74,25 @@ test("Haversine ETA uses distance and configured average speed", () => {
 });
 
 test("tracking snapshots omit ETA for missing or stale locations", () => {
-  const now = new Date("2026-12-25T10:06:00.000Z");
-  const stale = buildTrackingSnapshot(row(), now);
+  const now = new Date("2026-12-25T10:00:00.000Z");
+  const stale = buildTrackingSnapshot(row({
+    last_location_at: new Date("2026-12-25T09:58:59.000Z")
+  }), now);
   assert.equal(stale.assignedRider.location, null);
   assert.equal(stale.etaMinutes, null);
+  assert.equal(stale.assignedRider.availabilityStatus, "OFFLINE (stale location)");
+
+  const fresh = buildTrackingSnapshot(row({
+    last_location_at: new Date("2026-12-25T09:59:01.000Z")
+  }), now);
+  assert.notEqual(fresh.assignedRider.location, null);
+  assert.notEqual(fresh.etaMinutes, null);
+
+  const staleAt61Seconds = buildTrackingSnapshot(row({
+    last_location_at: new Date("2026-12-25T09:58:59.000Z")
+  }), now);
+  assert.equal(staleAt61Seconds.assignedRider.location, null);
+  assert.equal(staleAt61Seconds.etaMinutes, null);
 
   const missing = buildTrackingSnapshot(row({
     latest_latitude: null,
@@ -98,11 +113,13 @@ test("tracking snapshots omit ETA for missing or stale locations", () => {
   assert.equal(unassigned.etaMinutes, null);
 });
 
-test("location freshness rejects invalid, stale, and excessively future timestamps", () => {
+test("location freshness accepts 59 seconds, rejects 61 seconds and excessive future timestamps", () => {
   const now = new Date("2026-12-25T10:00:00.000Z");
   const point = { latitude: 0, longitude: 0 };
   assert.equal(isFreshLocation(point, "not-a-date", now), false);
-  assert.equal(isFreshLocation(point, "2026-12-25T09:54:59.999Z", now), false);
+  assert.equal(isFreshLocation(point, "2026-12-25T09:59:01.000Z", now), true);
+  assert.equal(isFreshLocation(point, "2026-12-25T09:59:00.000Z", now), true);
+  assert.equal(isFreshLocation(point, "2026-12-25T09:58:59.000Z", now), false);
   assert.equal(isFreshLocation(point, "2026-12-25T10:00:30.001Z", now), false);
   assert.equal(isFreshLocation(point, "2026-12-25T10:00:30.000Z", now), true);
 });

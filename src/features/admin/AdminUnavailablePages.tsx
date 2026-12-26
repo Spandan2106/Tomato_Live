@@ -6,6 +6,7 @@ import { EmptyState, InlineAlert } from "../../components/ui/Feedback";
 import { Button } from "../../components/ui/Button";
 import {
   approveAdminRiderApi,
+  getAdminAnalyticsApi,
   getAdminOrdersApi,
   getAdminRidersApi
 } from "../../services/api/endpoints";
@@ -73,7 +74,12 @@ export function AdminRidersPage() {
               <div>
                 <p className="font-medium">{rider.name}</p>
                 <p className="text-xs text-[var(--text-muted)]">{rider.email}</p>
-                <p className="mt-1 text-xs">{rider.availabilityStatus} · {formatCapacity(Number(rider.currentLoad))}/{formatCapacity(Number(rider.maxCapacity))} units</p>
+                <p className="mt-1 text-xs">
+                  {rider.availabilityStatus === "AVAILABLE" && !rider.locationFresh
+                    ? "OFFLINE (stale location)"
+                    : rider.availabilityStatus}
+                  {" · "}{formatCapacity(Number(rider.currentLoad))}/{formatCapacity(Number(rider.maxCapacity))} units
+                </p>
               </div>
               {rider.approved
                 ? <span className="flex items-center gap-1 text-xs text-[var(--status-success)]"><CheckCircle2 className="h-4 w-4" /> Approved</span>
@@ -88,23 +94,123 @@ export function AdminRidersPage() {
 }
 
 export function AdminAnalyticsPage() {
+  const analytics = useQuery({
+    queryKey: ["admin", "analytics"],
+    queryFn: async ({ signal }) => (await getAdminAnalyticsApi(signal)).data
+  });
+  const summary = analytics.data?.summary;
+
   return (
     <AppShell title="Analytics" breadcrumb="Admin workspace / Analytics">
       <div className="space-y-5">
-        <InlineAlert
-          kind="info"
-          message="No historical order volume, delivery time, or dispatch success analytics endpoints are implemented in the current backend."
-        />
+        {analytics.isLoading ? (
+          <p className="text-sm text-[var(--text-secondary)]">Loading analytics…</p>
+        ) : null}
+        {analytics.isError ? (
+          <InlineAlert kind="error" message="Unable to load analytics from the API." />
+        ) : null}
+        {summary ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ["Total orders", summary.totalOrders.toLocaleString()],
+                ["Active orders", summary.activeOrders.toLocaleString()],
+                ["Delivered orders", summary.deliveredOrders.toLocaleString()],
+                [
+                  "Delivered order value",
+                  `₹${Number(summary.deliveredOrderValue).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                  })}`
+                ]
+              ].map(([label, value]) => (
+                <Panel key={label} className="p-5">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">{label}</p>
+                  <p className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
+                    {value}
+                  </p>
+                </Panel>
+              ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel>
+                <PanelHeader
+                  title="Rider fleet"
+                  description={`${summary.approvedRiders} of ${summary.totalRiders} riders approved`}
+                />
+                <p className="px-5 pb-5 text-sm text-[var(--text-secondary)]">
+                  {summary.availableRiders.toLocaleString()} active, approved riders with a
+                  location update in the last 60 seconds are currently available.
+                </p>
+              </Panel>
+              <Panel>
+                <PanelHeader
+                  title="Orders by status"
+                  description={`${summary.cancelledOrders.toLocaleString()} cancelled orders`}
+                />
+                {analytics.data?.ordersByStatus.length ? (
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    {analytics.data.ordersByStatus.map(({ status, count }) => (
+                      <div key={status} className="flex justify-between px-5 py-3 text-sm">
+                        <span>{status.replaceAll("_", " ")}</span>
+                        <span className="font-mono tabular-nums">{count.toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="p-5 text-sm text-[var(--text-secondary)]">No orders yet.</p>
+                )}
+              </Panel>
+            </div>
+            <Panel>
+              <PanelHeader
+                title="Daily order volume"
+                description="Actual order counts and order value for the last seven calendar days"
+              />
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-5 pb-3 text-xs font-medium text-[var(--text-muted)]">
+                <span>Date</span>
+                <span className="text-right">Orders</span>
+                <span className="text-right">Order value</span>
+              </div>
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {analytics.data?.dailyOrders.map(({ date, count, orderValue }) => (
+                  <div
+                    key={date}
+                    className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-5 py-3 text-sm"
+                  >
+                    <span>{date}</span>
+                    <span className="text-right font-mono tabular-nums">
+                      {count.toLocaleString()}
+                    </span>
+                    <span className="text-right font-mono tabular-nums">
+                      ₹{Number(orderValue).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          </>
+        ) : null}
         <Panel>
           <PanelHeader
             title="Delivery & dispatch analytics"
-            description="Historical metrics will render once backed by real API queries"
+            description="Metrics are calculated from PostgreSQL orders and rider records"
           />
-          <EmptyState
-            icon={<BarChart3 className="h-5 w-5" />}
-            title="Analytics API not available"
-            description="To preserve operational accuracy, no randomly generated charts or estimated KPIs are shown. Visit System Health to view real measured API, PostgreSQL, and Redis check latencies."
-          />
+          {analytics.data ? (
+            <p className="flex items-center gap-2 p-5 text-sm text-[var(--text-secondary)]">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              No estimated or synthetic values are included.
+            </p>
+          ) : analytics.isError ? (
+            <EmptyState
+              icon={<BarChart3 className="h-5 w-5" />}
+              title="Analytics unavailable"
+              description="Check the admin API and database connection, then reload this page."
+            />
+          ) : null}
         </Panel>
       </div>
     </AppShell>

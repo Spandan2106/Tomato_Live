@@ -108,7 +108,10 @@ export const buildTrackingSnapshot = (
     assignedRider: {
       id: row.rider_id,
       name: row.rider_name,
-      availabilityStatus: row.rider_availability,
+      availabilityStatus:
+        row.rider_availability === "AVAILABLE" && !locationIsFresh
+          ? "OFFLINE (stale location)"
+          : row.rider_availability,
       location
     },
     etaMinutes: location

@@ -4,6 +4,9 @@ import { CreateOrderInput } from "../../types/orders/order.types";
 interface OrderResponse {
   success: boolean;
   message: string;
+  id: string;
+  status: string;
+  totalAmount: number | null;
   data: {
     id: string;
     status: string;
@@ -166,6 +169,9 @@ export const createOrderTransaction = async (
     const response: OrderResponse = {
       success: true,
       message: "Order created successfully",
+      id: order.id,
+      status: order.status,
+      totalAmount: Number(totalAmount),
       data: {
         id: order.id,
         status: order.status,

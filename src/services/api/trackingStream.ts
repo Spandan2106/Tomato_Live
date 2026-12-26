@@ -7,7 +7,7 @@ export interface TrackingStreamCallbacks {
   onSnapshot: (snapshot: TrackingSnapshot, eventType: "snapshot" | "tracking") => void;
   onComplete: (reason?: string) => void;
   onHeartbeat?: () => void;
-  onUnauthorized?: () => void;
+  onUnauthorized?: (rejectedToken?: string) => void;
 }
 
 export interface TrackingStreamController {
@@ -113,7 +113,7 @@ export function startOrderTrackingStream(
       if (!response.ok) {
         if (response.status === 401) {
           callbacks.onStateChange("unauthorized", "Session expired. Please sign in again.");
-          callbacks.onUnauthorized?.();
+          callbacks.onUnauthorized?.(token);
           stopped = true;
           return;
         }

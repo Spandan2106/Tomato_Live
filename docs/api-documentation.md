@@ -42,12 +42,36 @@ authentication middleware.
 
 Rider and administrator accounts are provisioned by a trusted operator using
 `npm run provision:user` after the database migrations have been applied. The
-command creates a rider/admin or approves an existing rider; new-account
-password input is hidden. New riders are approved but offline; the rider must
+command creates a rider/admin, approves an existing rider, or resets an
+existing rider's password; password input is hidden. New riders are approved but offline; the rider must
 log in, submit a fresh location, and choose `AVAILABLE` before dispatch
 eligibility. Riders present before migration 009 remain unapproved until
 explicitly reviewed and approved. Public account registration cannot grant
 `ADMIN` privileges.
+
+### `POST /api/eval/actors`
+
+Evaluator-only actor provisioning. The route returns `404` unless the API
+process has `EVAL_ENABLED=true`. Apply migration `011_restaurant_actor_role.sql`
+first. Counts are non-negative integers capped at 10 per role and 20 total.
+When riders are requested, provide valid `near.lat`/`near.lng` coordinates and
+a positive `rider_capacity` with at most three decimal places. Provisioned
+riders are active, approved, `AVAILABLE`, capacity-limited, and initialized at
+the requested coordinates with a fresh location. Restaurants and customers
+use their respective user roles. The endpoint does not create administrators.
+
+The response contains role-specific `id` and signed `token` values; rider
+objects also contain `capacity`. Tokens use the normal one-day JWT
+authentication path. Evaluator actors are token-authenticated and have no
+password set; never log or publish the returned tokens.
+
+```json
+{
+  "riders": [{ "id": "<uuid>", "token": "<signed token>", "capacity": 2 }],
+  "restaurants": [{ "id": "<uuid>", "token": "<signed token>" }],
+  "customers": [{ "id": "<uuid>", "token": "<signed token>" }]
+}
+```
 
 Login is limited to 20 requests per 15 minutes per API process/IP; registration
 is limited to 8 per 15 minutes per API process/IP. The limiter uses the
@@ -74,16 +98,16 @@ expiration worker is running.
 
 ### `POST /api/orders`
 
-Creates an order for the authenticated customer. `Idempotency-Key` is required.
+creates an order for the authenticated customer. `Idempotency-Key` is required.
 The request uses `deliveryLatitude`, `deliveryLongitude`, and a non-empty
-`items` array:
+`items` array containing menu item IDs:
 
 ```json
 {
   "deliveryLatitude": 22.5726,
   "deliveryLongitude": 88.3639,
   "items": [
-    { "name": "Meal box", "quantity": 2, "capacityUnits": 2 }
+    { "menuItemId": "<menu-item-uuid>", "quantity": 2 }
   ]
 }
 ```
@@ -92,7 +116,8 @@ The initial status is `CREATED`. The order, idempotency response and
 `ORDER_CREATED` outbox event commit together; dispatch is automatically
 published by the background publisher. Repeating the same key and payload
 replays the original response; reusing the key with a different payload
-returns `409`.
+returns `409`. The response includes `id`, `status`, and `totalAmount` at the
+top level as well as the existing `data` object.
 
 ### `GET /api/orders/:id`
 
@@ -105,6 +130,14 @@ Cancels the authenticated customer's order while it is `CREATED`,
 an active assignment is cancelled and its assigned capacity is released in the
 same transaction. A request after pickup or to an already-cancelled order
 returns `409`. Unknown and non-owned orders return the same `404`.
+
+### `POST /api/orders/:id/status`
+
+Compatibility route for the assigned authenticated rider. Accepts only
+`{"status":"PICKED_UP"}` or `{"status":"DELIVERED"}` and uses the same
+transactional assignment lifecycle checks as the dedicated rider pickup and
+completion routes. Delivery must follow pickup; this route cannot assign an
+order or bypass offer acceptance.
 
 ## 5. Riders
 
@@ -136,6 +169,9 @@ Success response:
 }
 ```
 
+The evaluator-compatible `POST /api/riders/:id/location` form is also
+available. Its path ID must match the authenticated rider.
+
 ### `PATCH /api/riders/availability`
 
 Sets availability to `AVAILABLE` or `OFFLINE`.
@@ -149,6 +185,12 @@ Request:
 ```
 
 Riders with active work cannot go offline; a full rider cannot become available.
+Going available requires a location no more than 60 seconds old. The rider
+dashboard submits a fresh location before going online and starts location
+sharing after the availability update succeeds. Setting availability to
+available queues deduplicated redispatch events for eligible orders that have
+no pending or accepted offers, including orders whose bounded no-rider retry
+rounds were exhausted.
 
 ### `PATCH /api/riders/capacity`
 
@@ -158,11 +200,15 @@ places, and cannot be lower than current load.
 ### `GET /api/riders/offers`
 
 Lists unexpired pending offers for the authenticated rider.
+`GET /api/riders/:id/offers` is an evaluator-compatible alias and requires the
+path ID to match the authenticated rider.
 
 ### `POST /api/riders/offers/:offerId/accept`
 
 Accepts a pending offer. The server rechecks account activity, offer expiry,
 order state, rider availability/location freshness and capacity transactionally.
+`POST /api/riders/:id/offers/:offerId/accept` is an evaluator-compatible alias
+with the same identity check and transaction.
 
 ### `POST /api/riders/orders/:orderId/pickup`
 
@@ -221,7 +267,7 @@ data: {"orderId":"order-uuid","status":"ASSIGNED","assignedRider":{"id":"rider-u
 ```
 
 When the order is unassigned, or the rider location is missing, invalid, or
-older than five minutes, `assignedRider` or its `location` is `null` as
+older than 60 seconds, `assignedRider` or its `location` is `null` as
 applicable and `etaMinutes` is `null`.
 
 ETA is an approximate straight-line estimate: Haversine distance divided by
@@ -240,7 +286,42 @@ the stream closes.
 Reconnects receive a fresh snapshot; event history replay and `Last-Event-ID`
 are not supported.
 
-## 7. Status and error codes
+## 7. Admin analytics
+
+### `GET /api/v1/admin/analytics`
+
+Requires an authenticated `ADMIN` account. The response is calculated from
+PostgreSQL order and rider records:
+
+```json
+{
+  "success": true,
+  "data": {
+    "summary": {
+      "totalOrders": 42,
+      "activeOrders": 7,
+      "deliveredOrders": 31,
+      "cancelledOrders": 4,
+      "deliveredOrderValue": "12345.00",
+      "totalRiders": 12,
+      "approvedRiders": 9,
+      "availableRiders": 5
+    },
+    "ordersByStatus": [
+      { "status": "DELIVERED", "count": 31 }
+    ],
+    "dailyOrders": [
+      { "date": "2026-12-26", "count": 6, "orderValue": "1299.00" }
+    ]
+  }
+}
+```
+
+`dailyOrders` includes seven calendar days through the current database date.
+`deliveredOrderValue` and daily `orderValue` sum the stored order totals; they
+are not payment or net-revenue figures.
+
+## 8. Status and error codes
 
 | HTTP status | Meaning |
 |---|---|
@@ -256,7 +337,7 @@ are not supported.
 | 500 | Unexpected server error |
 | 503 | Required dependency unavailable |
 
-## 8. Remaining operational decisions
+## 9. Remaining operational decisions
 
 - The abstract capacity unit must be agreed with the frontend/domain model.
 - `TRACKING_AVERAGE_SPEED_KMH` should be configured for the deployment; ETA remains straight-line and approximate.

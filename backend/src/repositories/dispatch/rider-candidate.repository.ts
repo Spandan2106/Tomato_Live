@@ -1,6 +1,7 @@
 
 import pool from "../../config/database";
 import { PoolClient } from "pg";
+import { RIDER_LOCATION_FRESHNESS_SECONDS } from "../../constants/rider-location";
 
 export interface EligibleRider {
   rider_id: string;
@@ -54,7 +55,7 @@ export const findEligibleRiders = async (
       AND r.availability_status = 'AVAILABLE'
       AND r.latest_latitude IS NOT NULL
       AND r.latest_longitude IS NOT NULL
-      AND r.last_location_at >= CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+      AND r.last_location_at >= CURRENT_TIMESTAMP - (${RIDER_LOCATION_FRESHNESS_SECONDS} * INTERVAL '1 second')
       AND r.current_load + o.required_capacity <= r.max_capacity
 
       AND NOT EXISTS (
@@ -62,7 +63,6 @@ export const findEligibleRiders = async (
         FROM dispatch_offers offer
         WHERE offer.order_id = o.id
           AND offer.rider_id = r.id
-          AND offer.status IN ('PENDING', 'ACCEPTED')
       )
 
     ORDER BY distance_km ASC, r.id ASC

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AppShell } from "../../components/layout/AppShell";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
 import { Button } from "../../components/ui/Button";
@@ -10,6 +10,7 @@ import { useNotifications } from "../../app/providers/NotificationProvider";
 import { validateRiderCapacityValue } from "../../utils/validation";
 import { useRiderSession } from "./useRiderSession";
 import { formatCapacity } from "../../utils/format";
+import { isRiderLocationFresh } from "../../utils/rider-location";
 
 export function RiderSettingsPage() {
   const { notify } = useNotifications();
@@ -22,6 +23,12 @@ export function RiderSettingsPage() {
   const [capacityError, setCapacityError] = useState<string | null>(null);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleCapacitySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +82,12 @@ export function RiderSettingsPage() {
     }
   };
 
+  const locationFresh = isRiderLocationFresh(session.lastLocationSentAt, nowMs);
+  const effectiveAvailability =
+    session.availabilityStatus === "AVAILABLE" && !locationFresh
+      ? "OFFLINE (stale location)"
+      : session.availabilityStatus ?? "Not set in this session";
+
   return (
     <AppShell title="Status & capacity" breadcrumb="Rider workspace / Settings">
       <div className="mx-auto max-w-2xl space-y-6">
@@ -88,7 +101,7 @@ export function RiderSettingsPage() {
             <p className="text-sm text-[var(--text-secondary)]">
               Last confirmed status:{" "}
               <strong className="text-[var(--text-primary)]">
-                {session.availabilityStatus ?? "Not set in this session"}
+                {effectiveAvailability}
               </strong>
             </p>
             <div className="grid grid-cols-2 gap-3">

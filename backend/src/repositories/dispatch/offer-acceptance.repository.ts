@@ -1,6 +1,7 @@
 
 import { PoolClient } from "pg";
 import pool from "../../config/database";
+import { RIDER_LOCATION_FRESHNESS_SECONDS } from "../../constants/rider-location";
 
 export type AcceptOfferResult =
   | "ACCEPTED"
@@ -57,7 +58,7 @@ export const acceptDispatchOffer = async (
       `SELECT riders.id, riders.availability_status, riders.current_load,
               riders.max_capacity, riders.approved, users.is_active,
               (latest_latitude IS NOT NULL AND latest_longitude IS NOT NULL
-               AND last_location_at >= clock_timestamp() - INTERVAL '5 minutes') AS location_fresh
+               AND last_location_at >= clock_timestamp() - (${RIDER_LOCATION_FRESHNESS_SECONDS} * INTERVAL '1 second')) AS location_fresh
        FROM riders
        INNER JOIN users ON users.id = riders.id
        WHERE riders.id = $1

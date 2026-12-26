@@ -5,6 +5,7 @@ import type { Order, StreamConnectionState, TrackingSnapshot } from "../types/or
 import { ORDER_STATUS_LABELS, isTerminalOrderStatus } from "../utils/format";
 import { useNotifications } from "../app/providers/NotificationProvider";
 import { useAuth } from "../app/providers/AuthProvider";
+import { getStoredToken } from "../utils/storage";
 
 interface UseOrderTrackingResult {
   snapshot: TrackingSnapshot | null;
@@ -137,8 +138,10 @@ export function useOrderTracking(
       onHeartbeat: () => {
         setLastHeartbeatAt(new Date().toISOString());
       },
-      onUnauthorized: () => {
-        logout("Your session has expired. Please sign in again.");
+      onUnauthorized: (rejectedToken) => {
+        if (rejectedToken && getStoredToken() === rejectedToken) {
+          logout("Your session has expired. Please sign in again.");
+        }
       }
     });
 

@@ -39,16 +39,44 @@ function safeRemove(key: string): void {
   }
 }
 
+function safeSessionGet(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage quota or privacy mode; ignore gracefully.
+  }
+}
+
+function safeSessionRemove(key: string): void {
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export function getStoredToken(): string | null {
-  return safeGet(TOKEN_KEY);
+  // Remove tokens from older builds that shared localStorage across tabs.
+  safeRemove(TOKEN_KEY);
+  return safeSessionGet(TOKEN_KEY);
 }
 
 export function setStoredToken(token: string): void {
-  safeSet(TOKEN_KEY, token);
+  safeRemove(TOKEN_KEY);
+  safeSessionSet(TOKEN_KEY, token);
 }
 
 export function clearStoredToken(): void {
   safeRemove(TOKEN_KEY);
+  safeSessionRemove(TOKEN_KEY);
 }
 
 export function getStoredTheme(): ThemePreference {

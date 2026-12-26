@@ -8,11 +8,11 @@ const orderIdPattern =
 const transitionOrder = async (
   req: Request,
   res: Response,
-  nextStatus: RiderOrderTransition
+  nextStatus: RiderOrderTransition,
+  orderId: unknown = req.params.orderId
 ) => {
   try {
     const riderId = req.user?.id;
-    const { orderId } = req.params;
 
     if (!riderId) {
       return res.status(401).json({
@@ -80,3 +80,17 @@ export const markOrderPickedUpController = (req: Request, res: Response) =>
 
 export const completeAssignedOrderController = (req: Request, res: Response) =>
   transitionOrder(req, res, "DELIVERED");
+
+export const updateAssignedOrderStatusController = (
+  req: Request,
+  res: Response
+) => {
+  const status = req.body?.status;
+  if (status !== "PICKED_UP" && status !== "DELIVERED") {
+    return res.status(400).json({
+      success: false,
+      message: "status must be PICKED_UP or DELIVERED"
+    });
+  }
+  return transitionOrder(req, res, status, req.params.id);
+};

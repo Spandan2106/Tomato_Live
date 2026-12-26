@@ -24,7 +24,7 @@
         r.max_capacity,
         o.status AS order_status,
         o.required_capacity,
-        (r.last_location_at >= CURRENT_TIMESTAMP - INTERVAL '5 minutes') AS location_fresh,
+        (r.last_location_at >= CURRENT_TIMESTAMP - INTERVAL '60 seconds') AS location_fresh,
         (r.current_load + o.required_capacity <= r.max_capacity) AS capacity_ok
       FROM riders r
       JOIN users u ON u.id = r.id

@@ -61,11 +61,11 @@ const run = async (): Promise<void> => {
   try {
     const email = (await prompts.question("Email: ")).trim().toLowerCase();
     const actionInput = (await prompts.question(
-      "Action (CREATE_RIDER, CREATE_ADMIN or APPROVE_RIDER): "
+      "Action (CREATE_RIDER, CREATE_ADMIN, APPROVE_RIDER or RESET_RIDER_PASSWORD): "
     ))
       .trim();
     const role = parseProvisioningAction(actionInput);
-    const name = role === "APPROVE_RIDER"
+    const name = role === "APPROVE_RIDER" || role === "RESET_RIDER_PASSWORD"
       ? undefined
       : (await prompts.question("Name: ")).trim();
     const capacityInput = role === "CREATE_RIDER"
@@ -80,7 +80,9 @@ const run = async (): Promise<void> => {
       throw new Error("A valid email address is required");
     }
     if (role === null) {
-      throw new Error("Choose CREATE_RIDER, CREATE_ADMIN or APPROVE_RIDER");
+      throw new Error(
+        "Choose CREATE_RIDER, CREATE_ADMIN, APPROVE_RIDER or RESET_RIDER_PASSWORD"
+      );
     }
 
     let maxCapacity: number | undefined;
@@ -139,6 +141,39 @@ const run = async (): Promise<void> => {
     const passwordHash = await hashPassword(password);
     password = "";
     confirmation = "";
+
+    if (role === "RESET_RIDER_PASSWORD") {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const existing = await client.query<{ id: string }>(
+          `SELECT users.id
+           FROM users
+           INNER JOIN riders ON riders.id = users.id
+           WHERE LOWER(users.email) = $1
+             AND users.role = 'RIDER'
+             AND users.is_active = TRUE
+           FOR UPDATE OF users, riders`,
+          [email]
+        );
+        if (!existing.rowCount) {
+          throw new Error("No active rider account exists for that email");
+        }
+        await client.query(
+          "UPDATE users SET password_hash = $1 WHERE id = $2",
+          [passwordHash, existing.rows[0].id]
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+
+      console.log(`Reset password for existing rider account ${email}.`);
+      return;
+    }
 
     const client = await pool.connect();
     try {

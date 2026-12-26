@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
 import { authenticate } from "../../middleware/auth.middleware";
 import { authorize } from "../../middleware/role.middleware";
 import {
@@ -15,10 +15,36 @@ import {
 
 const router = Router();
 
+const requireOwnRiderPath = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  const riderId = req.params.id;
+  if (
+    typeof riderId !== "string" ||
+    riderId.toLowerCase() !== req.user?.id.toLowerCase()
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Rider ID does not match the authenticated account"
+    });
+  }
+  return next();
+};
+
 router.post(
   "/location",
   authenticate,
   authorize("RIDER"),
+  updateRiderLocationController
+);
+
+router.post(
+  "/:id/location",
+  authenticate,
+  authorize("RIDER"),
+  requireOwnRiderPath,
   updateRiderLocationController
 );
 
@@ -43,10 +69,26 @@ router.post(
   acceptOfferController
 );
 
+router.post(
+  "/:id/offers/:offerId/accept",
+  authenticate,
+  authorize("RIDER"),
+  requireOwnRiderPath,
+  acceptOfferController
+);
+
 router.get(
   "/offers",
   authenticate,
   authorize("RIDER"),
+  getRiderOffersController
+);
+
+router.get(
+  "/:id/offers",
+  authenticate,
+  authorize("RIDER"),
+  requireOwnRiderPath,
   getRiderOffersController
 );
 

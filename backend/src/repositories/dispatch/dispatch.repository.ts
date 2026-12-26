@@ -2,6 +2,7 @@ import { PoolClient } from "pg";
 import pool from "../../config/database";
 import { findEligibleRiders } from "./rider-candidate.repository";
 import { scheduleRedispatch } from "./redispatch.repository";
+import { RIDER_LOCATION_FRESHNESS_SECONDS } from "../../constants/rider-location";
 
 export type DispatchResult =
   | { result: "SKIPPED" | "NO_RIDER"; offerCount: 0 }
@@ -73,7 +74,7 @@ export const processDispatch = async (
            AND r.availability_status = 'AVAILABLE'
            AND r.latest_latitude IS NOT NULL
            AND r.latest_longitude IS NOT NULL
-           AND r.last_location_at >= clock_timestamp() - INTERVAL '5 minutes'
+           AND r.last_location_at >= clock_timestamp() - (${RIDER_LOCATION_FRESHNESS_SECONDS} * INTERVAL '1 second')
            AND r.current_load + $2::numeric <= r.max_capacity
          ORDER BY r.id
          FOR UPDATE OF r, rider_user`,
@@ -91,6 +92,7 @@ export const processDispatch = async (
         [orderId, id]
       );
       offerCount++;
+      break;
     }
     if (!offerCount) {
       await client.query(

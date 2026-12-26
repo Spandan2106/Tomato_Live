@@ -9,6 +9,7 @@ import orderRoutes from "./routes/orders/order.routes";
 import riderRoutes from "./routes/riders/rider.routes";
 import menuRoutes from "./routes/menu.routes";
 import adminRoutes from "./routes/admin/admin.routes";
+import evalRoutes from "./routes/eval.routes";
 
 const app = express();
 
@@ -51,5 +52,6 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/riders", riderRoutes);
 app.use("/api/v1/admin", adminRoutes);
+app.use("/api/eval", evalRoutes);
 
 export default app;

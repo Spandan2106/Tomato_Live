@@ -7,6 +7,9 @@ import {
 } from "../../controllers/orders/order.controller";
 import { trackOrderController } from "../../controllers/orders/order-tracking.controller";
 import { cancelOrderController } from "../../controllers/orders/order-cancellation.controller";
+import {
+  updateAssignedOrderStatusController
+} from "../../controllers/riders/assignment.controller";
 
 const router = Router();
 
@@ -21,6 +24,12 @@ router.post(
   authenticate,
   authorize("CUSTOMER"),
   cancelOrderController
+);
+router.post(
+  "/:id/status",
+  authenticate,
+  authorize("RIDER"),
+  updateAssignedOrderStatusController
 );
 router.get(
   "/:id/track",

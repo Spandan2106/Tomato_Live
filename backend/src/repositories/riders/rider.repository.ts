@@ -1,6 +1,8 @@
 import { PoolClient } from "pg";
 import pool from "../../config/database";
 import { UpdateRiderLocationInput } from "../../types/riders/rider.types";
+import { scheduleOrdersForAvailableRider } from "../dispatch/redispatch.repository";
+import { RIDER_LOCATION_FRESHNESS_SECONDS } from "../../constants/rider-location";
 
 export type SaveRiderLocationResult =
   | "UPDATED"
@@ -77,6 +79,7 @@ export type UpdateRiderAvailabilityResult =
   | "UPDATED"
   | "RIDER_NOT_FOUND"
   | "CAPACITY_FULL"
+  | "LOCATION_REQUIRED"
   | "ACTIVE_ASSIGNMENT_EXISTS";
 
 export const updateRiderAvailability = async (
@@ -84,12 +87,19 @@ export const updateRiderAvailability = async (
   status: "AVAILABLE" | "OFFLINE"
 ): Promise<UpdateRiderAvailabilityResult> => {
   const client: PoolClient = await pool.connect();
+  let transactionCommitted = false;
 
   try {
     await client.query("BEGIN");
 
     const riderResult = await client.query(
-      `SELECT id, current_load, max_capacity
+      `SELECT id, current_load, max_capacity, availability_status,
+              latest_latitude, latest_longitude,
+              (
+                latest_latitude IS NOT NULL
+                AND latest_longitude IS NOT NULL
+                AND last_location_at >= clock_timestamp() - (${RIDER_LOCATION_FRESHNESS_SECONDS} * INTERVAL '1 second')
+              ) AS location_fresh
        FROM riders
        WHERE id = $1
        FOR UPDATE`,
@@ -105,6 +115,11 @@ export const updateRiderAvailability = async (
         Number(riderResult.rows[0].current_load) >= Number(riderResult.rows[0].max_capacity)) {
       await client.query("ROLLBACK");
       return "CAPACITY_FULL";
+    }
+
+    if (status === "AVAILABLE" && !riderResult.rows[0].location_fresh) {
+      await client.query("ROLLBACK");
+      return "LOCATION_REQUIRED";
     }
 
     if (status === "OFFLINE") {
@@ -134,10 +149,22 @@ export const updateRiderAvailability = async (
     );
 
     await client.query("COMMIT");
+    transactionCommitted = true;
+
+    if (status === "AVAILABLE") {
+      const dispatchClient = await pool.connect();
+      try {
+        await scheduleOrdersForAvailableRider(dispatchClient, riderId);
+      } finally {
+        dispatchClient.release();
+      }
+    }
 
     return "UPDATED";
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (!transactionCommitted) {
+      await client.query("ROLLBACK");
+    }
     throw error;
   } finally {
     client.release();

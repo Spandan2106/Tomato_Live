@@ -17,6 +17,8 @@ For a **new, empty database**, apply each migration exactly once in order:
 007_user_password_hash.sql
 008_dispatch_offer_expiry_index.sql
 009_rider_approval.sql
+010_menu_pricing.sql
+011_restaurant_actor_role.sql
 ```
 
 From PowerShell in `backend`, with `DATABASE_URL` set to the intended database:
@@ -40,6 +42,7 @@ deployments.
 Migration `009` permits the `ADMIN` role and adds `riders.approved` defaulting
 to false for both existing and new rows. Review existing rider identities and
 approve only authorized accounts through the operator provisioning command.
+Migration `011` permits the evaluator-only `RESTAURANT` actor role.
 
 ## Testing safety
 

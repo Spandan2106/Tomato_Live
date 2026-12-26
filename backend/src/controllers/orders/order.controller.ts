@@ -48,7 +48,12 @@ export const createOrderController = async (
     }
 
     res.status(result.type === "CREATED" ? 201 : 200)
-      .json(result.response);
+      .json({
+        ...result.response,
+        id: result.response.data.id,
+        status: result.response.data.status,
+        totalAmount: result.response.data.totalAmount
+      });
 
   } catch (error) {
     if (error instanceof MenuItemUnavailableError) {
@@ -102,6 +107,7 @@ export const getOrderController = async (
 
     return res.status(200).json({
       success: true,
+      ...order,
       data: order
     });
   } catch (error) {

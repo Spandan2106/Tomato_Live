@@ -111,6 +111,13 @@ export const updateRiderAvailabilityController = async (
       });
     }
 
+    if (result === "LOCATION_REQUIRED") {
+      return res.status(409).json({
+        success: false,
+        message: "Submit a fresh location before going available"
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "Rider availability updated successfully",

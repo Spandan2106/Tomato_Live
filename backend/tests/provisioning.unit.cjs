@@ -11,9 +11,11 @@ test("provisioning accepts rider creation and administrator creation actions", (
   assert.equal(parseProvisioningAction(" CREATE_RIDER "), "CREATE_RIDER");
   assert.equal(parseProvisioningAction("create_admin"), "CREATE_ADMIN");
   assert.equal(parseProvisioningAction("APPROVE_RIDER"), "APPROVE_RIDER");
+  assert.equal(parseProvisioningAction("RESET_RIDER_PASSWORD"), "RESET_RIDER_PASSWORD");
   assert.equal(provisioningRoleForAction("CREATE_RIDER"), "RIDER");
   assert.equal(provisioningRoleForAction("CREATE_ADMIN"), "ADMIN");
   assert.equal(provisioningRoleForAction("APPROVE_RIDER"), null);
+  assert.equal(provisioningRoleForAction("RESET_RIDER_PASSWORD"), null);
 });
 
 test("rider provisioning rejects invalid or out-of-range capacity", () => {

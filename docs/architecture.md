@@ -91,7 +91,8 @@ After `npm run build`, the API and worker processes are started independently wi
 ### 4.4 BullMQ worker
 
 - Consume dispatch jobs published from the durable outbox.
-- Find the five nearest eligible riders and create expiring offers.
+- Find and lock the nearest eligible riders; offer the order to the nearest
+  still-eligible rider.
 - Leave actual assignment to the authenticated rider's acceptance transaction.
 - Handle no-candidate outcomes.
 - Retry transient failures with bounded backoff.
@@ -115,7 +116,9 @@ SSE is suitable because tracking is server-to-client. Rider location updates use
 3. The outbox publisher claims pending rows and publishes BullMQ jobs with stable outbox-derived IDs.
 4. The dispatch worker locks the order, ranks active approved riders with fresh
    locations by straight-line distance, locks/revalidates the nearest five and
-   creates 30-second offers.
+   creates one 30-second offer for the nearest rider still eligible. An
+   expired rider is not offered the same order again; redispatch advances to
+   the next eligible rider.
 5. A rider accepts an offer through the authenticated API; the transaction rechecks active account, state, location and capacity before creating one active assignment and updating rider load.
 6. Offers expire and controlled redispatch is scheduled if none are accepted.
 7. Pickup, completion and eligible customer cancellation use transactional state transitions; delivery/cancellation releases assigned capacity.
@@ -192,7 +195,7 @@ The initial deployment may use separate Render services for the API and worker, 
   `npm run provision:user` command; public signup cannot create privileged
   accounts.
 - Configure `TRACKING_AVERAGE_SPEED_KMH`; current ETA is straight-line and not traffic-aware.
-- The default five-minute rider location freshness and 30-second future-skew allowance should be reviewed against operational needs.
+- Rider location freshness is 60 seconds; the 30-second future-skew allowance should be reviewed against operational needs.
 - No historical SSE replay, shared/distributed rate-limit store, worker health
   endpoint, or load-test evidence is present.
 - No 50,000-orders/day capacity claim is supported without measured load tests.

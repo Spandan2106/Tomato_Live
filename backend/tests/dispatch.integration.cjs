@@ -149,10 +149,13 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     ]);
     assert.equal(jobs.filter(j => j.result === "OFFERS_CREATED").length, 1);
     const pending = await offers(id);
-    assert.equal(pending.length, 2);
-    const accepted = await Promise.all(pending.map(o => acceptDispatchOffer(o.id, o.rider_id)));
+    assert.equal(pending.length, 1);
+    const accepted = await Promise.all([
+      acceptDispatchOffer(pending[0].id, pending[0].rider_id),
+      acceptDispatchOffer(pending[0].id, pending[0].rider_id)
+    ]);
     assert.equal(accepted.filter(r => r === "ACCEPTED").length, 1);
-    assert.deepEqual((await offers(id)).map(o => o.status).sort(), ["ACCEPTED", "CANCELLED"]);
+    assert.deepEqual((await offers(id)).map(o => o.status), ["ACCEPTED"]);
     assert.equal((await appPool.query("SELECT status FROM orders WHERE id=$1", [id])).rows[0].status, "ASSIGNED");
     assert.equal(Number((await appPool.query(
       "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'", [id]
@@ -273,9 +276,9 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     await processDispatch(nearestOrder, "nearest-" + randomUUID(), 1);
     assert.deepEqual(
       (await offers(nearestOrder)).map(offer => offer.rider_id),
-      nearestRiders.slice(0, 5).sort()
+      [nearestRiders[0]]
     );
-    assert.equal((await offers(nearestOrder)).length, 5);
+    assert.equal((await offers(nearestOrder)).length, 1);
 
     await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
     const pendingApproval = await rider(0, 5, false);
@@ -308,6 +311,213 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       "SELECT count(*) FROM assignments WHERE order_id=$1",
       [revokedOrder]
     )).rows[0].count), 0);
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const recoveringRider = await rider(0, 5);
+    await appPool.query(
+      "UPDATE riders SET availability_status='OFFLINE' WHERE id=$1",
+      [recoveringRider]
+    );
+    const recoveringOrder = await order("rider-online-redispatch");
+    assert.equal(
+      (await processDispatch(recoveringOrder, "no-rider-" + randomUUID(), 1)).result,
+      "NO_RIDER"
+    );
+    for (let round = 1; round < 5; round++) {
+      await appPool.query(
+        `INSERT INTO dispatch_outbox (order_id, event_type, payload)
+         VALUES ($1, 'ORDER_REDISPATCH', $2::jsonb)`,
+        [
+          recoveringOrder,
+          JSON.stringify({
+            orderId: recoveringOrder,
+            roundKey: `exhausted-${round}-${randomUUID()}`
+          })
+        ]
+      );
+    }
+
+    const { updateRiderAvailability } = require(
+      "../src/repositories/riders/rider.repository"
+    );
+    assert.equal(
+      await updateRiderAvailability(recoveringRider, "AVAILABLE"),
+      "UPDATED"
+    );
+    const onlineSignal = await appPool.query(
+      `SELECT id FROM dispatch_outbox
+       WHERE order_id = $1 AND event_type = 'ORDER_REDISPATCH'
+         AND payload->>'roundKey' LIKE 'rider-online-%'`,
+      [recoveringOrder]
+    );
+    assert.equal(onlineSignal.rowCount, 1);
+    assert.equal(
+      (await processDispatch(
+        recoveringOrder,
+        "online-" + randomUUID(),
+        1
+      )).result,
+      "OFFERS_CREATED"
+    );
+    const recoveredOffers = await offers(recoveringOrder);
+    assert.deepEqual(recoveredOffers.map(offer => offer.rider_id), [recoveringRider]);
+    const recoveredAcceptances = await Promise.all([
+      acceptDispatchOffer(recoveredOffers[0].id, recoveringRider),
+      acceptDispatchOffer(recoveredOffers[0].id, recoveringRider)
+    ]);
+    assert.equal(recoveredAcceptances.filter(result => result === "ACCEPTED").length, 1);
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'",
+      [recoveringOrder]
+    )).rows[0].count), 1);
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const offlineRider = await rider(0, 5);
+    await appPool.query(
+      "UPDATE riders SET availability_status='OFFLINE' WHERE id=$1",
+      [offlineRider]
+    );
+    const missingLocationRider = await rider(0, 5);
+    await appPool.query(
+      `UPDATE riders
+       SET availability_status='OFFLINE',
+           latest_latitude=NULL, latest_longitude=NULL, last_location_at=NULL
+       WHERE id=$1`,
+      [missingLocationRider]
+    );
+    assert.equal(
+      await updateRiderAvailability(missingLocationRider, "AVAILABLE"),
+      "LOCATION_REQUIRED"
+    );
+    const staleLocationRider = await rider(0, 5);
+    await appPool.query(
+      "UPDATE riders SET last_location_at=clock_timestamp()-INTERVAL '61 seconds' WHERE id=$1",
+      [staleLocationRider]
+    );
+    assert.equal(
+      await updateRiderAvailability(staleLocationRider, "AVAILABLE"),
+      "LOCATION_REQUIRED"
+    );
+    const insufficientCapacityRider = await rider(0, 1);
+    const nearlyStaleRider = await rider(0, 5);
+    await appPool.query(
+      "UPDATE riders SET last_location_at=clock_timestamp()-INTERVAL '59 seconds' WHERE id=$1",
+      [nearlyStaleRider]
+    );
+    const eligibleRider = await rider(0, 5);
+    const filteredOrder = await order("candidate-eligibility-filters");
+    await appPool.query(
+      "UPDATE orders SET status='READY_FOR_DISPATCH' WHERE id=$1",
+      [filteredOrder]
+    );
+    const filteredCandidates = await require(
+      "../src/repositories/dispatch/rider-candidate.repository"
+    ).findEligibleRiders(filteredOrder);
+    assert.deepEqual(
+      filteredCandidates.map(candidate => candidate.rider_id).sort(),
+      [eligibleRider, nearlyStaleRider].sort()
+    );
+    assert.equal(
+      (await processDispatch(
+        filteredOrder,
+        "eligibility-" + randomUUID(),
+        1
+      )).result,
+      "OFFERS_CREATED"
+    );
+    assert.deepEqual(
+      (await offers(filteredOrder)).map(offer => offer.rider_id),
+      [filteredCandidates[0].rider_id]
+    );
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const acceptanceOrder = await order("stale-offer-acceptance");
+    await appPool.query(
+      "UPDATE orders SET status='READY_FOR_DISPATCH' WHERE id=$1",
+      [acceptanceOrder]
+    );
+    const acceptanceRider = await rider(0, 5);
+    assert.equal(
+      (await processDispatch(
+        acceptanceOrder,
+        "stale-acceptance-" + randomUUID(),
+        1
+      )).result,
+      "OFFERS_CREATED"
+    );
+    const staleAcceptanceOffer = (await offers(acceptanceOrder))[0];
+    assert.equal(staleAcceptanceOffer.rider_id, acceptanceRider);
+    await appPool.query(
+      "UPDATE riders SET last_location_at=clock_timestamp()-INTERVAL '61 seconds' WHERE id=$1",
+      [acceptanceRider]
+    );
+    assert.equal(
+      await acceptDispatchOffer(staleAcceptanceOffer.id, acceptanceRider),
+      "RIDER_NOT_AVAILABLE"
+    );
+    assert.equal(
+      (await appPool.query(
+        "SELECT status FROM orders WHERE id=$1",
+        [acceptanceOrder]
+      )).rows[0].status,
+      "READY_FOR_DISPATCH"
+    );
+
+    const staleRedispatchOrder = await order("stale-rider-redispatch");
+    await appPool.query(
+      "UPDATE orders SET status='READY_FOR_DISPATCH' WHERE id=$1",
+      [staleRedispatchOrder]
+    );
+    const staleRedispatchRider = await rider(0, 5);
+    assert.equal(
+      (await processDispatch(
+        staleRedispatchOrder,
+        "stale-redispatch-" + randomUUID(),
+        1
+      )).result,
+      "OFFERS_CREATED"
+    );
+    await appPool.query(
+      `UPDATE riders
+       SET last_location_at=clock_timestamp()-INTERVAL '61 seconds'
+       WHERE id=$1`,
+      [staleRedispatchRider]
+    );
+    await appPool.query(
+      `UPDATE dispatch_offers
+       SET expires_at=clock_timestamp()-INTERVAL '1 second'
+       WHERE order_id=$1 AND status='PENDING'`,
+      [staleRedispatchOrder]
+    );
+    await expireOffersAndScheduleRedispatch();
+    assert.equal(
+      (await appPool.query(
+        `SELECT status FROM dispatch_offers
+         WHERE order_id=$1 AND rider_id=$2`,
+        [staleRedispatchOrder, staleRedispatchRider]
+      )).rows[0].status,
+      "EXPIRED"
+    );
+    assert.equal(
+      Number((await appPool.query(
+        `SELECT count(*) FROM dispatch_outbox
+         WHERE order_id=$1 AND event_type='ORDER_REDISPATCH'`,
+        [staleRedispatchOrder]
+      )).rows[0].count),
+      1
+    );
+    assert.equal(
+      (await processDispatch(
+        staleRedispatchOrder,
+        "stale-redispatch-retry-" + randomUUID(),
+        2
+      )).result,
+      "NO_RIDER"
+    );
+    assert.equal(
+      (await offers(staleRedispatchOrder)).length,
+      0
+    );
   } finally {
     try {
       if (appPool) await appPool.end();

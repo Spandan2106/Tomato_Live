@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -32,6 +32,7 @@ import {
   shortenId
 } from "../../utils/format";
 import type { RiderAvailabilityStatus } from "../../types/riders";
+import { isRiderLocationFresh } from "../../utils/rider-location";
 
 export function RiderHomePage() {
   const { user } = useAuth();
@@ -46,6 +47,13 @@ export function RiderHomePage() {
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const locationUploadRef = useRef<Promise<boolean> | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const offersQuery = useQuery({
     queryKey: ["rider", "offers"],
@@ -67,10 +75,12 @@ export function RiderHomePage() {
           message: `Shared ${formatCoord(latitude, 4)}, ${formatCoord(longitude, 4)}.`,
           toastOnly: true
         });
+        return true;
       } catch (err) {
         setLocationError(
           err instanceof ApiError ? err.userMessage : "Failed to submit location update."
         );
+        return false;
       } finally {
         setLocationBusy(false);
       }
@@ -81,7 +91,11 @@ export function RiderHomePage() {
   const geo = useGeolocation({
     minIntervalMs: 15_000,
     onReading: (reading) => {
-      void sendCoords(reading.latitude, reading.longitude, reading.recordedAt);
+      locationUploadRef.current = sendCoords(
+        reading.latitude,
+        reading.longitude,
+        reading.recordedAt
+      );
     }
   });
 
@@ -89,8 +103,25 @@ export function RiderHomePage() {
     setAvailabilityLoading(true);
     setAvailabilityError(null);
     try {
+      if (next === "AVAILABLE") {
+        locationUploadRef.current = null;
+        await geo.requestSingleReading();
+        const locationUploaded = await locationUploadRef.current;
+        if (!locationUploaded) {
+          setAvailabilityError(
+            "A fresh location could not be submitted. You remain offline."
+          );
+          return;
+        }
+      }
+
       await updateRiderAvailabilityApi({ status: next });
       recordAvailability(next);
+      if (next === "AVAILABLE") {
+        geo.startWatching();
+      } else {
+        geo.stopWatching();
+      }
       notify({
         kind: next === "AVAILABLE" ? "success" : "info",
         category: "account",
@@ -103,7 +134,11 @@ export function RiderHomePage() {
       });
     } catch (err) {
       setAvailabilityError(
-        err instanceof ApiError ? err.userMessage : "Could not update availability."
+        err instanceof ApiError
+          ? err.userMessage
+          : next === "AVAILABLE"
+            ? geo.error ?? "A fresh location is required to go online."
+            : "Could not update availability."
       );
     } finally {
       setAvailabilityLoading(false);
@@ -121,6 +156,9 @@ export function RiderHomePage() {
   const pendingApproval =
     offersQuery.error instanceof ApiError && offersQuery.error.status === 403;
   const activeDelivery = session.activeDeliveries[0] ?? null;
+  const locationFresh = isRiderLocationFresh(session.lastLocationSentAt, nowMs);
+  const riderOnline =
+    session.availabilityStatus === "AVAILABLE" && locationFresh;
 
   return (
     <AppShell
@@ -165,19 +203,21 @@ export function RiderHomePage() {
               <div>
                 <p className="text-xs font-medium text-[var(--text-muted)]">Availability status</p>
                 <p className="mt-1 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                  {session.availabilityStatus === "AVAILABLE"
+                  {riderOnline
                     ? "Online (Available)"
+                    : session.availabilityStatus === "AVAILABLE"
+                      ? "Offline (stale location)"
                     : session.availabilityStatus === "OFFLINE"
                       ? "Offline"
                       : "Not set in this session"}
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Server enforces availability checks when going offline with active work.
+                  A location older than 60 seconds makes you offline for dispatch.
                 </p>
               </div>
               <Power
                 className={`h-5 w-5 shrink-0 ${
-                  session.availabilityStatus === "AVAILABLE"
+                  riderOnline
                     ? "text-[var(--status-success)]"
                     : "text-[var(--text-muted)]"
                 }`}
@@ -217,7 +257,7 @@ export function RiderHomePage() {
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {session.lastLocationSentAt
                     ? `Last sent ${formatRelativeTime(session.lastLocationSentAt)} · ${formatCoord(session.lastLatitude, 4)}, ${formatCoord(session.lastLongitude, 4)}`
-                    : "No location submitted from this browser yet. Fresh locations (within 5 min) are required for dispatch."}
+                    : "No location submitted from this browser yet. A location update within 60 seconds is required for dispatch."}
                 </p>
               </div>
               <LocateFixed

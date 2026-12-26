@@ -146,7 +146,7 @@ export function RiderOffersPage() {
             <EmptyState
               icon={<Inbox className="h-5 w-5" />}
               title="No pending offers right now"
-              description="Make sure you are online (AVAILABLE) and have submitted a fresh location within the last five minutes to remain eligible for dispatch."
+              description="Make sure you are online (AVAILABLE) and have submitted a location within the last 60 seconds to remain eligible for dispatch."
               action={
                 <Button
                   variant="secondary"

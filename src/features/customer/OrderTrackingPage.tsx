@@ -334,7 +334,7 @@ export function OrderTrackingPage() {
                       </p>
                       <p className="mt-1.5 text-xs text-[var(--text-secondary)] leading-relaxed">
                         ETA appears once a rider is assigned and has submitted a fresh location
-                        (within the last 5 minutes).
+                        (within the last 60 seconds).
                       </p>
                     </>
                   )}
