@@ -1,3 +1,4 @@
+    await client.query(sql);
     console.log("Menu migration applied to tomato_live_test.");
   } finally {
     await client.end();
