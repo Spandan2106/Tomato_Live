@@ -15,18 +15,8 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
       deliveryLongitude < -180 || deliveryLongitude > 180) {
     return { success: false, message: "Invalid delivery coordinates" };
   }
-
-  if (
-    typeof longitude !== "number" ||
-    !Number.isFinite(longitude) ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
-    return { success: false, message: "Invalid delivery longitude" };
-  }
-
-  if (!Array.isArray(items) || items.length === 0) {
-    return { success: false, message: "At least one order item is required" };
+  if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
+    return { success: false, message: "Provide between 1 and 50 menu items" };
   }
 
   for (const item of items) {
