@@ -13,7 +13,6 @@ export function AdminOrdersPage() {
         />
         <Panel>
           <PanelHeader
-            icon={<ClipboardList className="h-5 w-5" />}
             title="Admin order API unavailable"
             description="No placeholder orders or synthetic dispatch logs are rendered. To enable global search, filtering, and pagination here, expose an authenticated ADMIN list endpoint on the backend."
           />
