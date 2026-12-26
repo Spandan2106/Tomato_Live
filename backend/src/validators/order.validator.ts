@@ -37,6 +37,5 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
       deliveryLongitude: longitude,
       items: items.map((item) => {
         const currentItem = item as Record<string, unknown>;
-    }
   };
 };
