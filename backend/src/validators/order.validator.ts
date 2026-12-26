@@ -17,7 +17,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
 
   if (
     typeof latitude !== "number" ||
-    !Number.isFinite(latitude) ||
     latitude < -90 ||
     latitude > 90
   ) {
