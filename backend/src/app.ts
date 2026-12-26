@@ -49,5 +49,6 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/riders", riderRoutes);
+app.use("/api/v1/admin", adminRoutes);
 
 export default app;
