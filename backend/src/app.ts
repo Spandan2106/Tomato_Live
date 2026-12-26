@@ -48,6 +48,7 @@ app.use("/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/menu", menuRoutes);
 app.use("/api/riders", riderRoutes);
 app.use("/api/v1/admin", adminRoutes);
 
