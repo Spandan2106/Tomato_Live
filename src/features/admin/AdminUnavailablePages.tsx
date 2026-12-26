@@ -13,7 +13,6 @@ export function AdminOrdersPage() {
         />
         <Panel>
           <PanelHeader
-          />
           <EmptyState
             icon={<ClipboardList className="h-5 w-5" />}
             title="Admin order API unavailable"
