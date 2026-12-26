@@ -5,6 +5,7 @@ import {
   InvalidIdempotencyKeyError
 } from "../../services/orders/order.service";
 import { getOrder } from "../../services/orders/order.service";
+import { MenuItemUnavailableError } from "../../repositories/orders/order.repository";
 
 export const createOrderController = async (
   req: Request,
