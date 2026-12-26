@@ -9,6 +9,7 @@ import type {
 import type {
   CancelOrderResponseData,
   CreateOrderPayload,
+  MenuItem,
   Order
 } from "../../types/orders";
 import type {
@@ -51,6 +52,10 @@ export function getCurrentUserApi(signal?: AbortSignal) {
 }
 
 // Orders (Customer)
+export function getMenuApi(signal?: AbortSignal) {
+  return apiRequest<ApiEnvelope<MenuItem[]>>("/api/menu", { method: "GET", skipAuth: true, signal });
+}
+
 export function createOrderApi(payload: CreateOrderPayload, idempotencyKey: string) {
   return apiRequest<ApiEnvelope<Order>>("/api/orders", {
     method: "POST",
@@ -148,4 +153,50 @@ export function getHealthReadyApi(signal?: AbortSignal) {
     skipAuth: true,
     signal
   });
+}
+
+// Admin
+export interface AdminOrderRow {
+  id: string;
+  status: string;
+  requiredCapacity: number | string;
+  totalAmount: number | string | null;
+  createdAt: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+}
+
+export interface AdminRiderRow {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  approved: boolean;
+  availabilityStatus: string;
+  maxCapacity: number | string;
+  currentLoad: number | string;
+  latestLatitude: number | string | null;
+  latestLongitude: number | string | null;
+}
+
+export function getAdminOrdersApi(signal?: AbortSignal) {
+  return apiRequest<ApiEnvelope<AdminOrderRow[]>>("/api/v1/admin/orders", {
+    method: "GET",
+    signal
+  });
+}
+
+export function getAdminRidersApi(signal?: AbortSignal) {
+  return apiRequest<ApiEnvelope<AdminRiderRow[]>>("/api/v1/admin/riders", {
+    method: "GET",
+    signal
+  });
+}
+
+export function approveAdminRiderApi(riderId: string) {
+  return apiRequest<ApiEnvelope<{ id: string; approved: boolean }>>(
+    `/api/v1/admin/riders/${encodeURIComponent(riderId)}/approve`,
+    { method: "POST" }
+  );
 }
