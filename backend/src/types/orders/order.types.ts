@@ -16,6 +16,7 @@ export interface GetOrderResponse {
     id: string;
     status: string;
     requiredCapacity: number;
+    totalAmount: number | null;
     deliveryLatitude: number;
     deliveryLongitude: number;
     createdAt: string;
