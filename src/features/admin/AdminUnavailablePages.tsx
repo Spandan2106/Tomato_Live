@@ -13,7 +13,6 @@ export function AdminOrdersPage() {
         />
         <Panel>
           <PanelHeader
-            description="No placeholder orders or synthetic dispatch logs are rendered. To enable global search, filtering, and pagination here, expose an authenticated ADMIN list endpoint on the backend."
           />
         </Panel>
       </div>
