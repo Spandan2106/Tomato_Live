@@ -44,11 +44,16 @@ Migration `009` permits the `ADMIN` role and adds `riders.approved` defaulting
 to false for both existing and new rows. Review existing rider identities and
 approve only authorized accounts through the operator provisioning command.
 Migration `011` permits the evaluator-only `RESTAURANT` actor role.
-Migration `012` adds `orders.payment_status` / `orders.paid_at`, creates
-`payments` and `payment_webhook_events`, and adds a `NOT VALID` check
-constraint `orders_paid_before_dispatch_ck` so new/updated rows cannot move
-beyond `CREATED` or `CANCELLED` unless `payment_status = 'PAID'`. Historical
-rows in populated databases are not mutated.
+Migration `012` adds `orders.payment_status`, `orders.paid_at`, and
+`orders.payment_required` (default `TRUE`), creates `payments` and
+`payment_webhook_events`, marks only pre-payment orders already beyond
+`CREATED` (`READY_FOR_DISPATCH`, `ASSIGNED`, `PICKED_UP`, `DELIVERED`) with
+no payment record as `payment_required = FALSE` (leaving `payment_status =
+'PENDING'` and `paid_at = NULL`), validates `orders_paid_at_check` and
+`orders_paid_before_dispatch_ck`, and adds the
+`orders_payment_required_immutable` trigger so new or active orders cannot
+disable `payment_required` after creation. Pre-existing `CREATED` orders and
+all new orders must be paid before dispatch.
 
 ## Testing safety
 

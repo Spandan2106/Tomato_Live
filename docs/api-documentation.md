@@ -192,8 +192,12 @@ Supported event types: `payment.succeeded` and `payment.failed`.
   sets `orders.paid_at`, transitions `orders.status` to `READY_FOR_DISPATCH`,
   inserts the `ORDER_CREATED` row into `dispatch_outbox`, and marks the webhook
   event `PROCESSED` in one PostgreSQL transaction.
-- Orders cannot be dispatched, selected as dispatch candidates, or accepted by
-  riders before `payment_status = 'PAID'`.
+- Orders with `payment_required = TRUE` (all newly created orders and any
+  pre-existing `CREATED` orders) cannot be dispatched, selected as dispatch
+  candidates, listed as pending rider offers, or accepted by riders before
+  `payment_status = 'PAID'`. Pre-migration orders already beyond `CREATED` are
+  marked `payment_required = FALSE` during migration `012` so their lifecycle
+  updates continue without fabricating `PAID` records.
 - On `payment.failed` for an unpaid `CREATED` order, the server records a
   `FAILED` payment and sets `orders.payment_status = 'FAILED'` while keeping
   `orders.status = 'CREATED'` with no dispatch outbox event. A later

@@ -322,3 +322,149 @@ test("payment webhook enforces signature, idempotency, amount match, and payment
     }
   }
 });
+
+test("migration 012 preserves legacy in-flight orders without marking them paid and stays idempotent", {
+  skip: !process.env.TEST_DATABASE_URL &&
+    "Set TEST_DATABASE_URL to the disposable tomato_live_test database"
+}, async () => {
+  const url = process.env.TEST_DATABASE_URL;
+  const databaseUrl = new URL(url);
+  if (!["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
+    throw new Error("TEST_DATABASE_URL must be a PostgreSQL URL");
+  }
+  if (decodeURIComponent(databaseUrl.pathname.replace(/^\/+/, "")) !== "tomato_live_test") {
+    throw new Error("TEST_DATABASE_URL must point to tomato_live_test");
+  }
+
+  const schema = "payment_legacy_test_" + randomUUID().replaceAll("-", "");
+  const options = `-c search_path=${schema},public`;
+  databaseUrl.searchParams.set("options", options);
+  const admin = new Pool({ connectionString: url });
+  let client;
+  let appPool;
+  let schemaCreated = false;
+  const previousDatabaseUrl = process.env.DATABASE_URL;
+
+  try {
+    client = await admin.connect();
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    schemaCreated = true;
+    await client.query(`SET search_path TO "${schema}", public`);
+
+    const migrations = path.join(__dirname, "../database/migrations");
+    const migrationFiles = readdirSync(migrations)
+      .filter(name => name.endsWith(".sql"))
+      .sort();
+
+    // Apply only 001..011 first to simulate an existing pre-payment database.
+    for (const file of migrationFiles.filter(name => !name.startsWith("012_"))) {
+      const sql = readFileSync(path.join(migrations, file), "utf8")
+        .replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", "");
+      await client.query(sql);
+    }
+
+    const customerId = (await client.query(
+      "INSERT INTO users(name, email, role) VALUES ('Legacy Customer', $1, 'CUSTOMER') RETURNING id",
+      [randomUUID() + "@example.test"]
+    )).rows[0].id;
+    const riderId = (await client.query(
+      "INSERT INTO users(name, email, role) VALUES ('Legacy Rider', $1, 'RIDER') RETURNING id",
+      [randomUUID() + "@example.test"]
+    )).rows[0].id;
+    await client.query(
+      `INSERT INTO riders(id, availability_status, max_capacity, current_load, approved,
+        latest_latitude, latest_longitude, last_location_at)
+       VALUES ($1, 'AVAILABLE', 5, 1, TRUE, 22.5726, 88.3639, clock_timestamp())`,
+      [riderId]
+    );
+
+    const insertLegacyOrder = async (status, capacity = 1) => (
+      await client.query(
+        `INSERT INTO orders(customer_id, status, required_capacity, total_amount,
+          delivery_latitude, delivery_longitude)
+         VALUES ($1, $2, $3, 159.00, 22.5726, 88.3639) RETURNING id`,
+        [customerId, status, capacity]
+      )
+    ).rows[0].id;
+
+    const legacyCreatedId = await insertLegacyOrder("CREATED");
+    const legacyReadyId = await insertLegacyOrder("READY_FOR_DISPATCH");
+    const legacyAssignedId = await insertLegacyOrder("ASSIGNED");
+    const legacyDeliveredId = await insertLegacyOrder("DELIVERED");
+    await client.query(
+      `INSERT INTO assignments(order_id, rider_id, status, assigned_capacity)
+       VALUES ($1, $2, 'ACTIVE', 1)`,
+      [legacyAssignedId, riderId]
+    );
+
+    // Apply migration 012 twice to confirm upgrade safety and idempotency.
+    const migration012 = readFileSync(path.join(migrations, "012_payments_and_webhooks.sql"), "utf8");
+    await client.query(migration012);
+    await client.query(migration012);
+
+    const states = await client.query(
+      `SELECT id, status, payment_status, payment_required, paid_at
+       FROM orders WHERE id = ANY($1::uuid[])`,
+      [[legacyCreatedId, legacyReadyId, legacyAssignedId, legacyDeliveredId]]
+    );
+    const byId = new Map(states.rows.map(row => [row.id, row]));
+
+    // Pre-existing CREATED order still requires payment.
+    assert.equal(byId.get(legacyCreatedId).payment_required, true);
+    assert.equal(byId.get(legacyCreatedId).payment_status, "PENDING");
+    assert.equal(byId.get(legacyCreatedId).paid_at, null);
+
+    // Pre-existing orders past CREATED are exempted without fabricating PAID.
+    for (const id of [legacyReadyId, legacyAssignedId, legacyDeliveredId]) {
+      assert.equal(byId.get(id).payment_required, false);
+      assert.equal(byId.get(id).payment_status, "PENDING");
+      assert.equal(byId.get(id).paid_at, null);
+    }
+
+    process.env.DATABASE_URL = databaseUrl.toString();
+    delete require.cache[require.resolve("../src/config/database")];
+    delete require.cache[require.resolve("../src/repositories/dispatch/assignment-lifecycle.repository")];
+    delete require.cache[require.resolve("../src/repositories/dispatch/rider-candidate.repository")];
+    delete require.cache[require.resolve("../src/repositories/dispatch/redispatch.repository")];
+    delete require.cache[require.resolve("../src/repositories/dispatch/dispatch.repository")];
+    appPool = require("../src/config/database").default;
+    const { transitionRiderOrder } = require("../src/repositories/dispatch/assignment-lifecycle.repository");
+    const { processDispatch } = require("../src/repositories/dispatch/dispatch.repository");
+
+    // Legacy ASSIGNED order can still transition PICKED_UP -> DELIVERED.
+    assert.equal(await transitionRiderOrder(legacyAssignedId, riderId, "PICKED_UP"), "UPDATED");
+    assert.equal(await transitionRiderOrder(legacyAssignedId, riderId, "DELIVERED"), "UPDATED");
+
+    // Legacy READY_FOR_DISPATCH order remains dispatchable.
+    assert.equal((await processDispatch(legacyReadyId, "legacy-ready-job", 1)).result, "OFFERS_CREATED");
+
+    // Pre-existing CREATED order remains blocked from dispatch until paid.
+    assert.equal((await processDispatch(legacyCreatedId, "legacy-created-job", 1)).result, "SKIPPED");
+
+    // Disabling payment_required after creation is blocked by trigger.
+    await assert.rejects(
+      appPool.query("UPDATE orders SET payment_required = FALSE WHERE id = $1", [legacyCreatedId]),
+      error => error.code === "23514"
+    );
+  } finally {
+    try {
+      if (appPool) await appPool.end();
+    } finally {
+      try {
+        if (client) {
+          try {
+            if (schemaCreated) {
+              await client.query(`DROP SCHEMA "${schema}" CASCADE`);
+            }
+          } finally {
+            client.release();
+          }
+        }
+      } finally {
+        await admin.end();
+        if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+        else process.env.DATABASE_URL = previousDatabaseUrl;
+      }
+    }
+  }
+});

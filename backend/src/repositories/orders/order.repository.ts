@@ -116,12 +116,13 @@ export const createOrderTransaction = async (
          customer_id,
          status,
          payment_status,
+         payment_required,
          required_capacity,
          total_amount,
          delivery_latitude,
          delivery_longitude
        )
-       VALUES ($1, 'CREATED', 'PENDING', $2, $3, $4, $5)
+       VALUES ($1, 'CREATED', 'PENDING', TRUE, $2, $3, $4, $5)
        RETURNING id, status, payment_status, required_capacity,
                  delivery_latitude, delivery_longitude, created_at`,
       [
@@ -203,6 +204,7 @@ export const getOrderById = async (
        id,
        status,
        payment_status,
+       payment_required,
        paid_at,
        required_capacity,
        total_amount,
@@ -232,6 +234,7 @@ export const getOrderById = async (
     id: order.id,
     status: order.status,
     paymentStatus: order.payment_status,
+    paymentRequired: order.payment_required,
     paidAt: order.paid_at ? order.paid_at.toISOString() : null,
     requiredCapacity: Number(order.required_capacity),
     totalAmount: order.total_amount === null ? null : Number(order.total_amount),

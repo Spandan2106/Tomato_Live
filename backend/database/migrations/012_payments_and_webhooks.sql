@@ -1,13 +1,20 @@
 -- Payment records, webhook event idempotency, and payment-gated dispatch.
--- Existing rows in populated databases are left untouched; the check
--- constraint is added NOT VALID so new/updated rows must be paid before
--- moving beyond CREATED or CANCELLED.
+--
+-- Legacy compatibility decision:
+-- Existing orders created before migration 012 that are already beyond
+-- CREATED (READY_FOR_DISPATCH, ASSIGNED, PICKED_UP, or DELIVERED) with
+-- payment_status = 'PENDING', paid_at IS NULL, and no payments row are marked
+-- payment_required = FALSE instead of being fabricated as PAID. Their
+-- payment_status remains PENDING and paid_at remains NULL, while future status
+-- transitions remain valid. Pre-existing CREATED orders stay payment_required =
+-- TRUE, and every newly created order defaults to payment_required = TRUE.
 
 BEGIN;
 
 ALTER TABLE orders
     ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-    ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS payment_required BOOLEAN NOT NULL DEFAULT TRUE;
 
 DO $$
 BEGIN
@@ -20,42 +27,6 @@ BEGIN
         ALTER TABLE orders
             ADD CONSTRAINT orders_payment_status_check
             CHECK (payment_status IN ('PENDING', 'PAID', 'FAILED'));
-    END IF;
-END;
-$$;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_constraint
-        WHERE conname = 'orders_paid_at_check'
-          AND conrelid = 'orders'::regclass
-    ) THEN
-        ALTER TABLE orders
-            ADD CONSTRAINT orders_paid_at_check
-            CHECK (
-                (payment_status = 'PAID' AND paid_at IS NOT NULL)
-                OR (payment_status <> 'PAID' AND paid_at IS NULL)
-            ) NOT VALID;
-    END IF;
-END;
-$$;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM pg_constraint
-        WHERE conname = 'orders_paid_before_dispatch_ck'
-          AND conrelid = 'orders'::regclass
-    ) THEN
-        ALTER TABLE orders
-            ADD CONSTRAINT orders_paid_before_dispatch_ck
-            CHECK (
-                status IN ('CREATED', 'CANCELLED')
-                OR payment_status = 'PAID'
-            ) NOT VALID;
     END IF;
 END;
 $$;
@@ -114,5 +85,57 @@ DROP TRIGGER IF EXISTS payments_set_updated_at ON payments;
 CREATE TRIGGER payments_set_updated_at
 BEFORE UPDATE ON payments
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Disable the immutability trigger during idempotent backfill (e.g. if re-run
+-- after an earlier draft of migration 012), then recreate it below.
+DROP TRIGGER IF EXISTS orders_payment_required_immutable ON orders;
+
+-- Exempt only pre-payment orders already past CREATED with no payment record.
+UPDATE orders
+SET payment_required = FALSE
+WHERE payment_required = TRUE
+  AND payment_status = 'PENDING'
+  AND paid_at IS NULL
+  AND status IN ('READY_FOR_DISPATCH', 'ASSIGNED', 'PICKED_UP', 'DELIVERED')
+  AND NOT EXISTS (
+      SELECT 1
+      FROM payments
+      WHERE payments.order_id = orders.id
+  );
+
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_paid_at_check;
+ALTER TABLE orders
+    ADD CONSTRAINT orders_paid_at_check
+    CHECK (
+        (payment_status = 'PAID' AND paid_at IS NOT NULL)
+        OR (payment_status <> 'PAID' AND paid_at IS NULL)
+    );
+
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_paid_before_dispatch_ck;
+ALTER TABLE orders
+    ADD CONSTRAINT orders_paid_before_dispatch_ck
+    CHECK (
+        NOT payment_required
+        OR status IN ('CREATED', 'CANCELLED')
+        OR payment_status = 'PAID'
+    );
+
+-- Prevent new or active orders from disabling payment_required after creation.
+CREATE OR REPLACE FUNCTION enforce_order_payment_required_immutable()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF OLD.payment_required = TRUE AND NEW.payment_required = FALSE THEN
+        RAISE EXCEPTION 'payment_required cannot be disabled after order creation'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER orders_payment_required_immutable
+BEFORE UPDATE OF payment_required ON orders
+FOR EACH ROW EXECUTE FUNCTION enforce_order_payment_required_immutable();
 
 COMMIT;

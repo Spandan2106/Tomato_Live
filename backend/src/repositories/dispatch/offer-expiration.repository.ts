@@ -23,14 +23,14 @@ export const expireOffersAndScheduleRedispatch = async (): Promise<number> => {
       await client.query("BEGIN");
 
       const orderResult = await client.query(
-        `SELECT id, status, payment_status FROM orders WHERE id = $1 FOR UPDATE`,
+        `SELECT id, status, payment_status, payment_required FROM orders WHERE id = $1 FOR UPDATE`,
         [row.order_id]
       );
 
       if (
         orderResult.rowCount === 0 ||
         orderResult.rows[0].status !== "READY_FOR_DISPATCH" ||
-        orderResult.rows[0].payment_status !== "PAID"
+        (orderResult.rows[0].payment_required && orderResult.rows[0].payment_status !== "PAID")
       ) {
         await client.query("COMMIT");
         continue;
@@ -126,7 +126,7 @@ export const recoverStaleDispatchAttempts = async (): Promise<void> => {
     try {
       await client.query("BEGIN");
       const order = await client.query(
-        "SELECT status, payment_status FROM orders WHERE id = $1 FOR UPDATE", [row.order_id]
+        "SELECT status, payment_status, payment_required FROM orders WHERE id = $1 FOR UPDATE", [row.order_id]
       );
       const pending = await client.query(
         "SELECT 1 FROM dispatch_offers WHERE order_id = $1 AND status = 'PENDING' LIMIT 1",
@@ -143,7 +143,7 @@ export const recoverStaleDispatchAttempts = async (): Promise<void> => {
         if (
           recovered.rowCount &&
           order.rows[0].status === "READY_FOR_DISPATCH" &&
-          order.rows[0].payment_status === "PAID"
+          (!order.rows[0].payment_required || order.rows[0].payment_status === "PAID")
         ) {
           const scheduled = await scheduleRedispatch(
             client, row.order_id, `recovered-${recovered.rows[0].id}`, 0

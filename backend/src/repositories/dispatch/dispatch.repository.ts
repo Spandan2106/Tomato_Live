@@ -19,13 +19,13 @@ export const processDispatch = async (
   try {
     await client.query("BEGIN");
     const orderResult = await client.query(
-      "SELECT status, payment_status, required_capacity FROM orders WHERE id = $1 FOR UPDATE",
+      "SELECT status, payment_status, payment_required, required_capacity FROM orders WHERE id = $1 FOR UPDATE",
       [orderId]
     );
     const order = orderResult.rows[0];
     if (
       !order ||
-      order.payment_status !== "PAID" ||
+      (order.payment_required && order.payment_status !== "PAID") ||
       !["CREATED", "READY_FOR_DISPATCH"].includes(order.status)
     ) {
       await client.query("COMMIT");
