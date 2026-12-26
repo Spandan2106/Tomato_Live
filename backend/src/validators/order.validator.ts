@@ -17,7 +17,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
 
   if (
     typeof latitude !== "number" ||
-    return { success: false, message: "Invalid delivery latitude" };
   }
 
   if (
