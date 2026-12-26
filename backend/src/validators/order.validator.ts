@@ -8,15 +8,6 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
   if (!body || typeof body !== "object") {
     return { success: false, message: "Invalid request body" };
   }
-
-  const data = body as Record<string, unknown>;
-
-  const latitude = data.deliveryLatitude;
-  const longitude = data.deliveryLongitude;
-  const items = data.items;
-
-  if (
-    typeof latitude !== "number" ||
   const { deliveryLatitude, deliveryLongitude, items } = body as Record<string, unknown>;
   }
 
