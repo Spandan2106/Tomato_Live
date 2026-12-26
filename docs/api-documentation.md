@@ -369,6 +369,94 @@ the stream closes.
 Reconnects receive a fresh snapshot; event history replay and `Last-Event-ID`
 are not supported.
 
+## 6.1 AI customer support
+
+### `POST /api/support/ask`
+
+Requires an authenticated `CUSTOMER` account (`Authorization: Bearer <token>`).
+Non-customer roles receive `403`. Rate limited to 20 requests per minute per API
+process/IP.
+
+Answers questions such as order location, delay reasons, current delivery
+status, and estimated delivery time using verified PostgreSQL order, payment,
+assignment, rider location, dispatch, and ETA facts passed to the Gemini API
+(`@google/genai` Interactions API, default model `gemini-helium`, `store: false`).
+
+Request body:
+
+```json
+{
+  "orderId": "order-uuid",
+  "question": "Why is my order late?"
+}
+```
+
+- `orderId` (or alias `order_id`) is optional. When provided, it must be a valid
+  UUID belonging to the authenticated customer; unknown and non-owned orders
+  return the same `404 Order not found` response. When omitted, the customer's
+  most recent order is used.
+- `question` is required, trimmed, non-empty, and at most 1000 characters.
+
+Success response (`200`):
+
+```json
+{
+  "success": true,
+  "data": {
+    "orderId": "order-uuid",
+    "answer": "Your order is assigned to a rider, but their last location update is older than 60 seconds so live ETA is currently unavailable.",
+    "status": "ASSIGNED",
+    "paymentStatus": "PAID",
+    "delayReason": {
+      "code": "RIDER_LOCATION_STALE",
+      "isDelayed": true,
+      "summary": "A rider is assigned, but the rider's last location update is stale (older than 60 seconds), so live ETA is currently unavailable.",
+      "evidence": [
+        "order.status=ASSIGNED",
+        "rider.locationFreshness=STALE",
+        "rider.locationAgeSeconds=180"
+      ]
+    },
+    "tracking": {
+      "orderId": "order-uuid",
+      "status": "ASSIGNED",
+      "assignedRider": {
+        "id": "rider-uuid",
+        "name": "Rider",
+        "availabilityStatus": "OFFLINE (stale location)",
+        "location": null
+      },
+      "etaMinutes": null,
+      "etaMethod": "straight_line_approximate",
+      "averageSpeedKmh": 25
+    },
+    "unavailableFields": [
+      "riderLocation",
+      "etaMinutes",
+      "promisedDeliveryTime"
+    ],
+    "model": "gemini-helium"
+  }
+}
+```
+
+Delay reason codes (`data.delayReason.code`): `NONE`, `ORDER_CANCELLED`,
+`PAYMENT_PENDING`, `PAYMENT_FAILED`, `DISPATCH_FAILURE`, `NO_ELIGIBLE_RIDER`,
+`AWAITING_RIDER_ACCEPTANCE`, `OFFER_EXPIRED_REDISPATCHING`,
+`RIDER_LOCATION_UNAVAILABLE`, `RIDER_LOCATION_STALE`, `EXTENDED_PICKUP_WAIT`,
+`EXTENDED_DELIVERY_WAIT`, `DISPATCH_PENDING`, `UNKNOWN`.
+
+Error handling:
+- `400`: invalid JSON payload, bad UUID, conflicting `orderId`/`order_id`, or
+  missing/oversized `question`.
+- `401` / `403`: missing/invalid token or non-customer role.
+- `404`: unknown or non-owned order (or customer has no orders when `orderId`
+  is omitted).
+- `429`: support endpoint rate limit or Gemini API quota limit.
+- `502`: Gemini upstream error or empty model response.
+- `503`: `GEMINI_API_KEY` is missing or rejected by Gemini. No fabricated or
+  fallback AI answer is returned on failure.
+
 ## 7. Admin analytics
 
 ### `GET /api/v1/admin/analytics`
@@ -433,5 +521,9 @@ are not payment or net-revenue figures.
   `POST /api/payments/webhook` signatures (returns `503` if unset).
 - `PAYMENT_WEBHOOK_TOLERANCE_SECONDS` defaults to `300` seconds for webhook
   replay protection.
+- Set `GEMINI_API_KEY` on the API service to enable `POST /api/support/ask`
+  (returns `503` if unset). Optional: `GEMINI_MODEL` (default `gemini-helium`),
+  `PICKUP_DELAY_THRESHOLD_MINUTES` (default `15`), and
+  `DELIVERY_DELAY_THRESHOLD_MINUTES` (default `30`).
 - Database and Redis endpoints and authentication secrets must be configured
   in the deployment environment.
