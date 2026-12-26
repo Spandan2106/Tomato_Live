@@ -33,6 +33,8 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
   let schemaCreated = false;
   try {
     client = await admin.connect();
+    const database = await client.query("SELECT current_database() AS name");
+    assert.equal(database.rows[0].name, "tomato_live_test");
     await client.query(`CREATE SCHEMA "${schema}"`);
     schemaCreated = true;
     await client.query(`SET search_path TO "${schema}", public`);
@@ -42,6 +44,8 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
         .replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", "");
       await client.query(sql);
     }
+    // Reapplying the menu migration must not duplicate seeded items.
+    await client.query(readFileSync(path.join(dir, "010_menu_pricing.sql"), "utf8"));
     process.env.DATABASE_URL = isolatedUrl.toString();
     appPool = require("../src/config/database").default;
     const { processDispatch } = require("../src/repositories/dispatch/dispatch.repository");
@@ -64,7 +68,7 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const present = new Set(tables.rows.map(row => row.tablename));
     for (const name of ["users", "riders", "orders", "order_items", "assignments",
       "dispatch_attempts", "dispatch_offers", "dispatch_outbox", "dispatch_job_failures",
-      "idempotency_keys"]) {
+      "idempotency_keys", "menu_items"]) {
       assert.ok(present.has(name), `Missing isolated table: ${name}`);
     }
 
@@ -81,10 +85,11 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
         [id, capacity, approved, latitude]);
       return id;
     };
+    const burger = (await appPool.query("SELECT id FROM menu_items WHERE name = 'Veg Burger'")).rows[0].id;
     const orderInput = {
       deliveryLatitude: 0,
       deliveryLongitude: 0,
-      items: [{ name: "Meal", quantity: 1, capacityUnits: 2 }]
+      items: [{ menuItemId: burger, quantity: 1 }]
     };
     const order = async key => {
       const result = await createOrder(customer, key, orderInput);
@@ -100,9 +105,21 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     const replay = await createOrder(customer, "first", orderInput);
     assert.equal(replay.type, "REPLAYED");
     assert.equal(replay.response.data.id, id);
+    assert.equal(replay.response.data.totalAmount, 99);
+    assert.equal(replay.response.data.items[0].unitPrice, 99);
+    assert.equal(replay.response.data.items[0].lineTotal, 99);
+    await appPool.query("UPDATE menu_items SET price = 101.25 WHERE id = $1", [burger]);
+    const { getOrder } = require("../src/services/orders/order.service");
+    const saved = await getOrder(id, customer);
+    assert.equal(saved.totalAmount, 99);
+    assert.equal(saved.items[0].unitPrice, 99);
+    await appPool.query("UPDATE menu_items SET is_available = FALSE WHERE id = $1", [burger]);
+    await assert.rejects(createOrder(customer, "unavailable", orderInput), /unavailable/);
+    await appPool.query("UPDATE menu_items SET price = 99, is_available = TRUE WHERE id = $1", [burger]);
+    assert.equal(Number((await appPool.query("SELECT count(*) FROM menu_items")).rows[0].count), 8);
     const conflict = await createOrder(customer, "first", {
       ...orderInput,
-      items: [{ name: "Meal", quantity: 1, capacityUnits: 3 }]
+      items: [{ menuItemId: burger, quantity: 2 }]
     });
     assert.equal(conflict.type, "CONFLICT");
     assert.equal(Number((await appPool.query(
