@@ -143,6 +143,7 @@ export function AdminOverviewPage() {
                 </div>
               </div>
               <span className="text-xs text-[var(--text-muted)] whitespace-nowrap">Unavailable</span>
+              <Link to="/admin/orders" className="text-xs font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">
                 Open operations
               </Link>
             </div>
