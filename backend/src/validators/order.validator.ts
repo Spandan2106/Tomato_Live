@@ -28,6 +28,10 @@ export const validateCreateOrder = (body: unknown): ValidationResult => {
         typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
       return { success: false, message: "Each item needs a valid menu ID and quantity from 1 to 100" };
     }
+    const id = menuItemId.toLowerCase();
+    if (seen.has(id)) return { success: false, message: "Combine duplicate menu items into one quantity" };
+    seen.add(id);
+    validated.push({ menuItemId: id, quantity });
   }
   return { success: true, data: { deliveryLatitude, deliveryLongitude, items: validated } };
 };
