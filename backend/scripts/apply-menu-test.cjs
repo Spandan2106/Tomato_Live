@@ -1,2 +1,3 @@
+  console.error("Test migration failed.", error.code ? `Database code: ${error.code}` : "");
   process.exitCode = 1;
 });
