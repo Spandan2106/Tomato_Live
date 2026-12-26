@@ -13,6 +13,7 @@ import {
 } from "../../components/ui/Feedback";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useNotifications } from "../../app/providers/NotificationProvider";
+import { CustomerSupportPanel } from "../../components/support/CustomerSupportPanel";
 import { getOrderApi } from "../../services/api/endpoints";
 import { getStoredOrderRefs } from "../../utils/storage";
 import {
@@ -210,6 +211,12 @@ export function CustomerDashboard() {
             </form>
           </Panel>
         </div>
+
+        {/* AI customer support */}
+        <CustomerSupportPanel
+          orders={orders}
+          defaultOrderId={activeOrder?.id ?? orders[0]?.id ?? null}
+        />
 
         {/* Recent orders */}
         <Panel>

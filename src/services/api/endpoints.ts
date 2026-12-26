@@ -24,6 +24,10 @@ import type {
   HealthLivenessResponse,
   HealthReadyResponse
 } from "../../types/health";
+import type {
+  AskSupportRequest,
+  AskSupportResponseData
+} from "../../types/support";
 
 // Auth & Users
 export function registerCustomerApi(payload: RegisterCustomerRequest) {
@@ -78,6 +82,18 @@ export function cancelOrderApi(orderId: string) {
     `/api/orders/${encodeURIComponent(orderId)}/cancel`,
     { method: "POST" }
   );
+}
+
+// Customer Support (Authenticated Customer)
+export function askSupportApi(
+  payload: AskSupportRequest,
+  signal?: AbortSignal
+) {
+  return apiRequest<ApiEnvelope<AskSupportResponseData>>("/api/support/ask", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal
+  });
 }
 
 // Riders (Approved Rider)
