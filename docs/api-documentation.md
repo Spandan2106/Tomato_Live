@@ -112,13 +112,14 @@ The request uses `deliveryLatitude`, `deliveryLongitude`, and a non-empty
 }
 ```
 
-The initial status is `CREATED` and `paymentStatus` is `PENDING`. The order
-and idempotency response commit together; the `ORDER_CREATED` dispatch outbox
-event is **not** queued until a verified `payment.succeeded` webhook is
-processed for the order. Repeating the same key and payload replays the
-original response; reusing the key with a different payload returns `409`. The
-response includes `id`, `status`, `paymentStatus`, and `totalAmount` at the top
-level as well as the existing `data` object.
+The initial status is `CREATED`, `paymentStatus` is `PENDING`, and
+`paymentRequired` is `false` for new customer orders (pay later). The order,
+idempotency response, and `ORDER_CREATED` dispatch outbox event commit together;
+the outbox publisher and dispatch worker can process the order without marking
+it paid. Repeating the same key and payload replays the original response;
+reusing the key with a different payload returns `409`. The response includes
+`id`, `status`, `paymentStatus`, and `totalAmount` at the top level as well as
+the existing `data` object.
 
 ### `GET /api/orders/:id`
 
@@ -190,18 +191,24 @@ Supported event types: `payment.succeeded` and `payment.failed`.
 - On `payment.succeeded` for an unpaid `CREATED` order, the server inserts a
   `SUCCEEDED` record into `payments`, sets `orders.payment_status = 'PAID'`,
   sets `orders.paid_at`, transitions `orders.status` to `READY_FOR_DISPATCH`,
-  inserts the `ORDER_CREATED` row into `dispatch_outbox`, and marks the webhook
-  event `PROCESSED` in one PostgreSQL transaction.
-- Orders with `payment_required = TRUE` (all newly created orders and any
-  pre-existing `CREATED` orders) cannot be dispatched, selected as dispatch
-  candidates, listed as pending rider offers, or accepted by riders before
-  `payment_status = 'PAID'`. Pre-migration orders already beyond `CREATED` are
-  marked `payment_required = FALSE` during migration `012` so their lifecycle
-  updates continue without fabricating `PAID` records.
+  ensures the `ORDER_CREATED` row exists in `dispatch_outbox`, and marks the
+  webhook event `PROCESSED` in one PostgreSQL transaction. New pay-later orders
+  already have that outbox row from order creation; the insert is idempotent.
+  For an unpaid pay-later order already past `CREATED`, payment is recorded
+  without changing its current order status.
+- Orders with `payment_required = TRUE` (such as pre-existing `CREATED` orders
+  or orders explicitly placed on a prepaid flow) cannot be dispatched,
+  selected as dispatch candidates, listed as pending rider offers, or accepted
+  by riders before `payment_status = 'PAID'`. New customer orders use
+  `payment_required = FALSE` and remain `PENDING` until payment is collected.
+  Pre-migration orders already beyond `CREATED` are marked
+  `payment_required = FALSE` during migration `012` so their lifecycle updates
+  continue without fabricating `PAID` records.
 - On `payment.failed` for an unpaid `CREATED` order, the server records a
   `FAILED` payment and sets `orders.payment_status = 'FAILED'` while keeping
-  `orders.status = 'CREATED'` with no dispatch outbox event. A later
-  `payment.failed` event never downgrades an already-paid order.
+  `orders.status = 'CREATED'`. A pay-later order already past `CREATED` keeps
+  its current order status. A later `payment.failed` event never downgrades an
+  already-paid order.
 - Cancelled orders return `409`; a second distinct `payment.succeeded` event
   for an already-paid order returns `409`.
 

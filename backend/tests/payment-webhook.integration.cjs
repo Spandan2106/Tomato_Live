@@ -120,6 +120,15 @@ test("payment webhook enforces signature, idempotency, amount match, and payment
     });
     assert.equal(created.type, "CREATED");
     const orderId = created.response.data.id;
+    // Exercise the existing prepaid path independently of new pay-later orders.
+    await appPool.query(
+      "UPDATE orders SET payment_required = TRUE WHERE id = $1",
+      [orderId]
+    );
+    await appPool.query(
+      "DELETE FROM dispatch_outbox WHERE order_id = $1 AND event_type = 'ORDER_CREATED'",
+      [orderId]
+    );
     assert.equal(created.response.status, "CREATED");
     assert.equal(created.response.paymentStatus, "PENDING");
     assert.equal(created.response.totalAmount, 159);
@@ -276,12 +285,60 @@ test("payment webhook enforces signature, idempotency, amount match, and payment
     )).rows[0].id;
     assert.equal(await acceptDispatchOffer(offerId, riderId), "ACCEPTED");
 
+    // Future online payment can settle a pay-later order after dispatch starts.
+    const payLaterOrder = (await createOrder(customerId, randomUUID(), {
+      deliveryLatitude: 22.5726,
+      deliveryLongitude: 88.3639,
+      items: [{ menuItemId: chilliPaneer.id, quantity: 1 }]
+    })).response.data.id;
+    const payLaterRider = await createUser("RIDER");
+    await appPool.query(
+      `INSERT INTO riders(id, availability_status, max_capacity, approved,
+        latest_latitude, latest_longitude, last_location_at)
+       VALUES ($1, 'AVAILABLE', 5, TRUE, 22.5726, 88.3639, clock_timestamp())`,
+      [payLaterRider]
+    );
+    assert.equal(
+      (await processDispatch(payLaterOrder, "pay-later-online-job", 1)).result,
+      "OFFERS_CREATED"
+    );
+    const onlinePaymentResponse = await postWebhook(JSON.stringify({
+      id: "evt_pay_later_online",
+      type: "payment.succeeded",
+      data: { order_id: payLaterOrder, amount: 159 }
+    }));
+    assert.equal(onlinePaymentResponse.status, 200);
+    assert.equal(
+      (await onlinePaymentResponse.json()).data.orderStatus,
+      "READY_FOR_DISPATCH"
+    );
+    const settledOrder = (await appPool.query(
+      "SELECT status, payment_status, payment_required, paid_at FROM orders WHERE id = $1",
+      [payLaterOrder]
+    )).rows[0];
+    assert.equal(settledOrder.status, "READY_FOR_DISPATCH");
+    assert.equal(settledOrder.payment_status, "PAID");
+    assert.equal(settledOrder.payment_required, false);
+    assert.ok(settledOrder.paid_at);
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM dispatch_outbox WHERE order_id = $1 AND event_type = 'ORDER_CREATED'",
+      [payLaterOrder]
+    )).rows[0].count), 1);
+
     // Payment webhook for a cancelled order returns 409.
     const cancelledOrder = (await createOrder(customerId, randomUUID(), {
       deliveryLatitude: 22.5726,
       deliveryLongitude: 88.3639,
       items: [{ menuItemId: chilliPaneer.id, quantity: 1 }]
     })).response.data.id;
+    await appPool.query(
+      "UPDATE orders SET payment_required = TRUE WHERE id = $1",
+      [cancelledOrder]
+    );
+    await appPool.query(
+      "DELETE FROM dispatch_outbox WHERE order_id = $1 AND event_type = 'ORDER_CREATED'",
+      [cancelledOrder]
+    );
     assert.equal(await cancelCustomerOrder(cancelledOrder, customerId), "CANCELLED");
     const cancelledPayResponse = await postWebhook(JSON.stringify({
       id: "evt_cancelled",

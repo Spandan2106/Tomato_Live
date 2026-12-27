@@ -179,49 +179,32 @@ test("evaluator actors authenticate and complete an offer-gated dispatch", {
     assert.equal(createdOrder.id, createdOrder.data.id);
     assert.equal(createdOrder.status, "CREATED");
     assert.equal(createdOrder.paymentStatus, "PENDING");
+    assert.equal(createdOrder.data.paymentRequired, false);
     assert.equal(createdOrder.totalAmount, createdOrder.data.totalAmount);
     assert.ok(createdOrder.totalAmount > 0);
 
     const { processDispatch } = require(
       "../src/repositories/dispatch/dispatch.repository"
     );
-    assert.equal(Number((await appPool.query(
-      "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1",
+    const storedOrder = (await appPool.query(
+      "SELECT payment_status, payment_required, paid_at FROM orders WHERE id=$1",
       [createdOrder.id]
-    )).rows[0].count), 0);
-    assert.equal(
-      (await processDispatch(createdOrder.id, "eval-unpaid-" + randomUUID(), 1)).result,
-      "SKIPPED"
-    );
-
-    const { computeWebhookSignature } = require("../src/utils/payment-webhook-signature");
-    const paymentRaw = Buffer.from(JSON.stringify({
-      id: "eval-pay-" + randomUUID(),
-      type: "payment.succeeded",
-      data: { order_id: createdOrder.id, amount: createdOrder.totalAmount }
-    }));
-    const paymentTimestamp = Math.floor(Date.now() / 1000);
-    const paymentSig = computeWebhookSignature(
-      paymentTimestamp,
-      paymentRaw,
-      process.env.PAYMENT_WEBHOOK_SECRET
-    );
-    const paymentResponse = await fetch(`${baseUrl}/api/payments/webhook`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Signature": `t=${paymentTimestamp},v1=${paymentSig}`
-      },
-      body: paymentRaw
+    )).rows[0];
+    assert.equal(storedOrder.payment_status, "PENDING");
+    assert.equal(storedOrder.payment_required, false);
+    assert.equal(storedOrder.paid_at, null);
+    const createdEvent = (await appPool.query(
+      `SELECT event_type, status FROM dispatch_outbox
+       WHERE order_id=$1 AND event_type='ORDER_CREATED'`,
+      [createdOrder.id]
+    )).rows[0];
+    assert.deepEqual(createdEvent, {
+      event_type: "ORDER_CREATED",
+      status: "PENDING"
     });
-    assert.equal(paymentResponse.status, 200);
-    assert.equal(Number((await appPool.query(
-      "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_CREATED'",
-      [createdOrder.id]
-    )).rows[0].count), 1);
 
     assert.equal(
-      (await processDispatch(createdOrder.id, "eval-" + randomUUID(), 1)).result,
+      (await processDispatch(createdOrder.id, "eval-pay-later-" + randomUUID(), 1)).result,
       "OFFERS_CREATED"
     );
     assert.equal(Number((await appPool.query(

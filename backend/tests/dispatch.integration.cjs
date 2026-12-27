@@ -91,19 +91,15 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       deliveryLongitude: 0,
       items: [{ menuItemId: burger, quantity: 1 }]
     };
-    const { processPaymentWebhook } = require("../src/services/payments/payment-webhook.service");
     const order = async key => {
       const result = await createOrder(customer, key, orderInput);
       assert.equal(result.type, "CREATED");
       assert.equal(result.response.paymentStatus, "PENDING");
-      const paid = await processPaymentWebhook({
-        id: "dispatch-pay-" + randomUUID(),
-        type: "payment.succeeded",
-        orderId: result.response.data.id,
-        amount: result.response.data.totalAmount,
-        normalizedAmount: Number(result.response.data.totalAmount).toFixed(2)
-      });
-      assert.equal(paid.type, "PROCESSED");
+      assert.equal(result.response.data.paymentRequired, false);
+      assert.equal(Number((await appPool.query(
+        "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_CREATED'",
+        [result.response.data.id]
+      )).rows[0].count), 1);
       return result.response.data.id;
     };
     const offers = async id => (await appPool.query(

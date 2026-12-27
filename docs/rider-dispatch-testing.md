@@ -28,8 +28,10 @@ Start the web app and API as described below, then:
    Keep the page open and location sharing active; dispatch requires a
    location no more than 60 seconds old.
 3. In a separate customer session, place an order for a delivery address near
-   the rider. The current menu's Veg Burger uses 2 capacity units. The rider
-   needs enough unused capacity for the order.
+   the rider. New orders use pay-later: their payment status remains `PENDING`
+   and dispatch is queued without marking them paid. The current menu's Veg
+   Burger uses 2 capacity units. The rider needs enough unused capacity for
+   the order.
 4. Open **Delivery offers** or wait for the page's polling refresh. Select
    **Accept offer**. An assignment is created only after the backend accepts
    the rider's offer.

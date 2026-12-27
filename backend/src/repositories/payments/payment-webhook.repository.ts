@@ -28,6 +28,7 @@ interface LockedOrderRow {
   id: string;
   status: OrderStatus;
   payment_status: PaymentStatus;
+  payment_required: boolean;
   total_amount: string | null;
   amount_matches: boolean;
 }
@@ -95,6 +96,7 @@ export const processPaymentWebhookTransaction = async (
          id,
          status,
          payment_status,
+         payment_required,
          total_amount,
          (
            total_amount IS NOT NULL
@@ -136,7 +138,7 @@ export const processPaymentWebhookTransaction = async (
         return { type: "ORDER_ALREADY_PAID" };
       }
 
-      if (order.status !== "CREATED") {
+      if (order.payment_required && order.status !== "CREATED") {
         await client.query("ROLLBACK");
         return { type: "INVALID_ORDER_STATE" };
       }
@@ -154,16 +156,20 @@ export const processPaymentWebhookTransaction = async (
         [order.id, event.id, event.normalizedAmount]
       );
 
-      const updatedOrder = await client.query(
+      const updatedOrder = await client.query<{ status: OrderStatus }>(
         `UPDATE orders
          SET payment_status = 'PAID',
              paid_at = CURRENT_TIMESTAMP,
-             status = 'READY_FOR_DISPATCH',
+             status = CASE
+               WHEN status = 'CREATED' THEN 'READY_FOR_DISPATCH'
+               ELSE status
+             END,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $1
-           AND status = 'CREATED'
-           AND payment_status IN ('PENDING', 'FAILED')`,
-        [order.id]
+           AND status = $2
+           AND payment_status IN ('PENDING', 'FAILED')
+         RETURNING status`,
+        [order.id, order.status]
       );
 
       if (updatedOrder.rowCount !== 1) {
@@ -183,12 +189,14 @@ export const processPaymentWebhookTransaction = async (
 
       response = {
         success: true,
-        message: "Payment processed and order queued for dispatch",
+        message: updatedOrder.rows[0].status === "READY_FOR_DISPATCH"
+          ? "Payment processed and order queued for dispatch"
+          : "Payment processed; order status unchanged",
         duplicate: false,
         data: {
           eventId: event.id,
           orderId: order.id,
-          orderStatus: "READY_FOR_DISPATCH",
+          orderStatus: updatedOrder.rows[0].status,
           paymentStatus: "PAID",
           amount: event.amount
         }
@@ -209,7 +217,7 @@ export const processPaymentWebhookTransaction = async (
           }
         };
       } else {
-        if (order.status !== "CREATED") {
+        if (order.payment_required && order.status !== "CREATED") {
           await client.query("ROLLBACK");
           return { type: "INVALID_ORDER_STATE" };
         }
@@ -232,9 +240,9 @@ export const processPaymentWebhookTransaction = async (
            SET payment_status = 'FAILED',
                updated_at = CURRENT_TIMESTAMP
            WHERE id = $1
-             AND status = 'CREATED'
+               AND status = $2
              AND payment_status IN ('PENDING', 'FAILED')`,
-          [order.id]
+            [order.id, order.status]
         );
 
         if (updatedOrder.rowCount !== 1) {

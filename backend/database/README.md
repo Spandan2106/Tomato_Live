@@ -52,8 +52,10 @@ no payment record as `payment_required = FALSE` (leaving `payment_status =
 'PENDING'` and `paid_at = NULL`), validates `orders_paid_at_check` and
 `orders_paid_before_dispatch_ck`, and adds the
 `orders_payment_required_immutable` trigger so new or active orders cannot
-disable `payment_required` after creation. Pre-existing `CREATED` orders and
-all new orders must be paid before dispatch.
+disable `payment_required` after creation. The order-creation flow explicitly
+sets `payment_required = FALSE` for new pay-later orders; the column default
+remains `TRUE` for other inserts, and pre-existing `CREATED` orders retain
+their payment requirement.
 
 ## Testing safety
 

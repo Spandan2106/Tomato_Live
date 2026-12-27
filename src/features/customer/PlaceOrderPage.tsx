@@ -93,8 +93,17 @@ export function PlaceOrderPage() {
         itemCount: order.items.length, requiredCapacity: order.requiredCapacity,
         deliveryLatitude: order.deliveryLatitude, deliveryLongitude: order.deliveryLongitude
       });
-      notify({ kind: "success", category: "order", title: "Order created",
-        message: "Your order has been submitted for dispatch.", dedupeKey: "order-created-" + order.id });
+      const awaitingPayment =
+        order.paymentRequired && order.paymentStatus !== "PAID";
+      notify({
+        kind: "success",
+        category: "order",
+        title: "Order created",
+        message: awaitingPayment
+          ? "Payment is pending. Dispatch starts after payment is confirmed."
+          : "Your order has been queued for dispatch.",
+        dedupeKey: "order-created-" + order.id
+      });
       setCreatedOrder(order);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to place order.");
@@ -102,14 +111,27 @@ export function PlaceOrderPage() {
   };
 
   if (createdOrder) return (
-    <AppShell title="Order confirmed" breadcrumb="Customer workspace / Place order">
+    <AppShell title="Order created" breadcrumb="Customer workspace / Place order">
       <Panel className="mx-auto max-w-2xl space-y-4 p-6">
         <CheckCircle2 className="h-10 w-10 text-[var(--accent)]" />
-        <h2 className="text-xl font-semibold">Order queued for dispatch</h2>
+        <h2 className="text-xl font-semibold">
+          {createdOrder.paymentRequired && createdOrder.paymentStatus !== "PAID"
+            ? "Order awaiting payment"
+            : "Order queued for dispatch"}
+        </h2>
         <p className="break-all text-sm">Order {createdOrder.id}</p>
         <p className="font-semibold">Confirmed total {createdOrder.totalAmount === null
           ? "Unavailable" : money(Math.round(createdOrder.totalAmount * 100))}</p>
-        <p className="text-sm">Status {createdOrder.status} · {formatCapacity(createdOrder.requiredCapacity)} dispatch units</p>
+        <p className="text-sm">
+          Status {createdOrder.status} · Payment {createdOrder.paymentStatus} · {formatCapacity(createdOrder.requiredCapacity)} dispatch units
+        </p>
+        {createdOrder.paymentRequired && createdOrder.paymentStatus !== "PAID" ? (
+          <InlineAlert
+            kind="info"
+            title="Payment is required before dispatch"
+            message="This order has not been offered to a rider. Dispatch starts after the configured payment provider sends a verified payment-success notification."
+          />
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Button leftIcon={<Radio className="h-4 w-4" />} onClick={() => navigate("/customer/orders/" + createdOrder.id)}>Track order</Button>
           <Button variant="secondary" onClick={() => {

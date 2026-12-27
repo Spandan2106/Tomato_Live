@@ -40,6 +40,8 @@ export interface CreateOrderPayload {
 export interface Order {
   id: string;
   status: OrderStatus;
+  paymentStatus: "PENDING" | "PAID" | "FAILED";
+  paymentRequired: boolean;
   requiredCapacity: number;
   totalAmount: number | null;
   deliveryLatitude: number;
