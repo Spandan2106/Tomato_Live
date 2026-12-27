@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, LocateFixed, Plus, Radio, Trash2 } from "lucide-react";
+import { Banknote, CheckCircle2, CreditCard, LocateFixed, Plus, Radio, Trash2 } from "lucide-react";
 import { AppShell } from "../../components/layout/AppShell";
 import { Panel, PanelHeader } from "../../components/ui/Panel";
 import { Button } from "../../components/ui/Button";
@@ -13,7 +13,7 @@ import { createOrderApi, getMenuApi } from "../../services/api/endpoints";
 import { generateIdempotencyKey } from "../../utils/idempotency";
 import { upsertStoredOrderRef } from "../../utils/storage";
 import { validateLatitude, validateLongitude } from "../../utils/validation";
-import { formatCapacity } from "../../utils/format";
+import { formatCapacity, formatOrderPaymentLabel } from "../../utils/format";
 import type { Order } from "../../types/orders";
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", {
@@ -123,7 +123,7 @@ export function PlaceOrderPage() {
         <p className="font-semibold">Confirmed total {createdOrder.totalAmount === null
           ? "Unavailable" : money(Math.round(createdOrder.totalAmount * 100))}</p>
         <p className="text-sm">
-          Status {createdOrder.status} · Payment {createdOrder.paymentStatus} · {formatCapacity(createdOrder.requiredCapacity)} dispatch units
+          Status {createdOrder.status} · {formatOrderPaymentLabel(createdOrder.paymentRequired, createdOrder.paymentStatus)} · {formatCapacity(createdOrder.requiredCapacity)} dispatch units
         </p>
         {createdOrder.paymentRequired && createdOrder.paymentStatus !== "PAID" ? (
           <InlineAlert
@@ -193,6 +193,51 @@ export function PlaceOrderPage() {
               </div>)}
             </div>
           </Panel>
+          <Panel>
+            <PanelHeader
+              title="Payment method"
+              description="Choose how you will pay for your order."
+            />
+            <div className="grid gap-3 p-5 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] p-4">
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="cash_on_delivery"
+                  checked
+                  readOnly
+                  className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <Banknote className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                    Cash on Delivery
+                  </span>
+                  <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+                    Pay when your order is delivered.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 opacity-70">
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="online"
+                  disabled
+                  className="mt-1 h-4 w-4"
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    Pay Online
+                  </span>
+                  <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+                    Online payment integration coming soon.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </Panel>
         </div>
         <Panel className="lg:sticky lg:top-20 lg:col-span-4">
           <PanelHeader title="Order summary" description="Final prices are confirmed by the server." />
@@ -205,6 +250,11 @@ export function PlaceOrderPage() {
               <span>Total</span><span>{money(summary.paise)}</span>
             </div>
             <p className="text-xs text-[var(--text-muted)]">Dispatch capacity {formatCapacity(summary.capacity)} units</p>
+            <div className="rounded-lg border border-[var(--border-subtle)] p-3">
+              <p className="text-xs text-[var(--text-muted)]">Payment</p>
+              <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]">Cash on Delivery</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">Pay when your order is delivered.</p>
+            </div>
             <Button type="submit" size="lg" className="w-full" loading={submitting}
               disabled={menu.isError || !catalogue.length}>Submit order</Button>
           </div>

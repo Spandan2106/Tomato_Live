@@ -46,7 +46,7 @@ it.
 
 This repository currently has no migration runner or migration-history table.
 For a new, empty database, apply `database/migrations/001_initial_schema.sql`
-through `012_payments_and_webhooks.sql` exactly once, in numeric order. The
+through `013_pay_later_default.sql` exactly once, in numeric order. The
 [database README](database/README.md) contains the PowerShell command.
 
 For an existing installation already at migration 008, apply only
@@ -54,6 +54,9 @@ For an existing installation already at migration 008, apply only
 database and preparing an appropriate backup. Do not rerun migration 001
 against populated data. Record each applied migration in the deployment change
 record. Do not apply a migration if the database identity is uncertain.
+
+For an existing installation at migration 012, apply only
+`database/migrations/013_pay_later_default.sql`, once.
 
 Migration 009 adds the approval field with an unapproved default, including for
 existing rider rows. Review existing riders and explicitly approve each

@@ -16,7 +16,8 @@ export type RiderOrderTransition = "PICKED_UP" | "DELIVERED";
 export const transitionRiderOrder = async (
   orderId: string,
   riderId: string,
-  nextStatus: RiderOrderTransition
+  nextStatus: RiderOrderTransition,
+  cashCollected = false
 ): Promise<AssignmentLifecycleResult> => {
   const client: PoolClient = await pool.connect();
 
@@ -128,9 +129,19 @@ export const transitionRiderOrder = async (
 
     const delivered = await client.query(
       `UPDATE orders
-       SET status = 'DELIVERED', updated_at = CURRENT_TIMESTAMP
+       SET status = 'DELIVERED',
+           payment_status = CASE
+             WHEN $2::boolean AND NOT payment_required THEN 'PAID'
+             ELSE payment_status
+           END,
+           paid_at = CASE
+             WHEN $2::boolean AND NOT payment_required
+               THEN COALESCE(paid_at, clock_timestamp())
+             ELSE paid_at
+           END,
+           updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND status = 'PICKED_UP'`,
-      [orderId]
+      [orderId, cashCollected]
     );
 
     if (delivered.rowCount !== 1) {

@@ -31,8 +31,8 @@ export const scheduleOrdersForAvailableRider = async (
             jsonb_build_object(
               'orderId', orders.id,
               'roundKey',
-              'rider-online-' || riders.id::text || '-' ||
-                to_char(riders.last_location_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MI')
+              'rider-online-' ||
+                to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYYMMDDHH24MI')
             )
      FROM orders
      INNER JOIN riders

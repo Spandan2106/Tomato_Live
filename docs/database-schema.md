@@ -2,7 +2,7 @@
 
 **Document status:** Current implementation  
 **Database:** PostgreSQL  
-**Migrations:** [`backend/database/migrations/`](../backend/database/migrations/) (001–009)
+**Migrations:** [`backend/database/migrations/`](../backend/database/migrations/) (001–013)
 
 ## 1. Design principles
 

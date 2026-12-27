@@ -42,7 +42,8 @@ export function CustomerDashboard() {
     queries: refs.map((ref) => ({
       queryKey: ["order", ref.id],
       queryFn: async () => (await getOrderApi(ref.id)).data,
-      staleTime: 15_000
+      staleTime: 15_000,
+      refetchInterval: 10_000
     }))
   });
 

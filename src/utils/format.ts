@@ -1,4 +1,4 @@
-import type { OrderStatus } from "../types/orders";
+import type { OrderStatus, PaymentStatus } from "../types/orders";
 
 export function shortenId(id: string, head = 8, tail = 4): string {
   if (!id || id.length <= head + tail + 1) return id;
@@ -125,4 +125,17 @@ export function isTerminalOrderStatus(status: OrderStatus | string): boolean {
 
 export function canCustomerCancelOrder(status: OrderStatus): boolean {
   return status === "CREATED" || status === "READY_FOR_DISPATCH" || status === "ASSIGNED";
+}
+
+export function formatOrderPaymentLabel(
+  paymentRequired: boolean,
+  paymentStatus: PaymentStatus
+): string {
+  const method = paymentRequired ? "Online Payment" : "Cash on Delivery";
+  const status = paymentStatus === "PAID"
+    ? "Paid"
+    : paymentStatus === "FAILED"
+      ? "Failed"
+      : "Pending";
+  return `${method} — ${status}`;
 }

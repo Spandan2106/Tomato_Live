@@ -28,7 +28,23 @@ const transitionOrder = async (
       });
     }
 
-    const result = await transitionAssignedOrder(orderId, riderId, nextStatus);
+    const cashCollected = req.body?.cashCollected;
+    if (
+      (cashCollected !== undefined && typeof cashCollected !== "boolean") ||
+      (nextStatus !== "DELIVERED" && cashCollected === true)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Cash collection can only be confirmed as a boolean on delivery"
+      });
+    }
+
+    const result = await transitionAssignedOrder(
+      orderId,
+      riderId,
+      nextStatus,
+      cashCollected === true
+    );
     const responses: Record<string, { status: number; message: string }> = {
       UPDATED: {
         status: 200,

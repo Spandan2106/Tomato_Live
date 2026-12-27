@@ -100,7 +100,8 @@ test("admin analytics returns database metrics and rejects non-admin access", {
        )
        VALUES
          ($1, 'DELIVERED', 'PAID', clock_timestamp(), 1, 120.50, 0, 0),
-         ($1, 'CREATED', 'PENDING', NULL, 1, 45.00, 0, 0)`,
+         ($1, 'CREATED', 'PENDING', NULL, 1, 45.00, 0, 0),
+         ($1, 'DELIVERED', 'PENDING', NULL, 1, 80.00, 0, 0)`,
       [customerId]
     );
 
@@ -130,9 +131,9 @@ test("admin analytics returns database metrics and rejects non-admin access", {
     const body = await response.json();
     assert.equal(body.success, true);
     assert.deepEqual(body.data.summary, {
-      totalOrders: 2,
+      totalOrders: 3,
       activeOrders: 1,
-      deliveredOrders: 1,
+      deliveredOrders: 2,
       cancelledOrders: 0,
       deliveredOrderValue: "120.50",
       totalRiders: 3,
@@ -141,7 +142,7 @@ test("admin analytics returns database metrics and rejects non-admin access", {
     });
     assert.deepEqual(body.data.ordersByStatus, [
       { status: "CREATED", count: 1 },
-      { status: "DELIVERED", count: 1 }
+      { status: "DELIVERED", count: 2 }
     ]);
 
     const today = await appPool.query(
@@ -152,8 +153,8 @@ test("admin analytics returns database metrics and rejects non-admin access", {
     );
     assert.deepEqual(todayRow, {
       date: today.rows[0].date,
-      count: 2,
-      orderValue: "165.50"
+      count: 3,
+      orderValue: "245.50"
     });
     assert.equal(body.data.dailyOrders.length, 7);
   } finally {

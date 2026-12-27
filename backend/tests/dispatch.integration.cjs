@@ -71,6 +71,14 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       "idempotency_keys", "menu_items", "payments", "payment_webhook_events"]) {
       assert.ok(present.has(name), `Missing isolated table: ${name}`);
     }
+    const paymentRequiredDefault = await appPool.query(
+      `SELECT column_default
+       FROM information_schema.columns
+       WHERE table_schema = current_schema()
+         AND table_name = 'orders'
+         AND column_name = 'payment_required'`
+    );
+    assert.equal(paymentRequiredDefault.rows[0].column_default, "false");
 
     const user = async role => (await appPool.query(
       "INSERT INTO users(name,email,role) VALUES ('Test',$1,$2) RETURNING id",
@@ -96,6 +104,12 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
       assert.equal(result.type, "CREATED");
       assert.equal(result.response.paymentStatus, "PENDING");
       assert.equal(result.response.data.paymentRequired, false);
+      const storedOrder = await appPool.query(
+        "SELECT payment_status, payment_required FROM orders WHERE id=$1",
+        [result.response.data.id]
+      );
+      assert.equal(storedOrder.rows[0].payment_status, "PENDING");
+      assert.equal(storedOrder.rows[0].payment_required, false);
       assert.equal(Number((await appPool.query(
         "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_CREATED'",
         [result.response.data.id]
@@ -156,6 +170,14 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     assert.equal(jobs.filter(j => j.result === "OFFERS_CREATED").length, 1);
     const pending = await offers(id);
     assert.equal(pending.length, 1);
+    const { getPendingRiderOffers } = require(
+      "../src/repositories/dispatch/rider-offer.repository"
+    );
+    assert.deepEqual(
+      (await getPendingRiderOffers(pending[0].rider_id))
+        .map(offer => offer.offer_id),
+      [pending[0].id]
+    );
     const accepted = await Promise.all([
       acceptDispatchOffer(pending[0].id, pending[0].rider_id),
       acceptDispatchOffer(pending[0].id, pending[0].rider_id)
@@ -375,6 +397,70 @@ test("dispatch lifecycle and concurrency in an isolated PostgreSQL schema", {
     assert.equal(Number((await appPool.query(
       "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'",
       [recoveringOrder]
+    )).rows[0].count), 1);
+
+    await appPool.query("UPDATE riders SET availability_status='OFFLINE'");
+    const locationRecoveringRider = await rider(0, 5);
+    await appPool.query(
+      "UPDATE riders SET last_location_at=clock_timestamp()-INTERVAL '61 seconds' WHERE id=$1",
+      [locationRecoveringRider]
+    );
+    const locationRecoveringOrder = await order("rider-location-redispatch");
+    for (let round = 1; round <= 5; round++) {
+      assert.equal(
+        (await processDispatch(
+          locationRecoveringOrder,
+          "stale-location-" + round + "-" + randomUUID(),
+          round
+        )).result,
+        "NO_RIDER"
+      );
+    }
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM dispatch_outbox WHERE order_id=$1 AND event_type='ORDER_REDISPATCH'",
+      [locationRecoveringOrder]
+    )).rows[0].count), 5);
+
+    const { saveRiderLocation } = require(
+      "../src/repositories/riders/rider.repository"
+    );
+    assert.equal(
+      await saveRiderLocation(locationRecoveringRider, {
+        latitude: 0,
+        longitude: 0,
+        recordedAt: new Date().toISOString()
+      }),
+      "UPDATED"
+    );
+    const locationRecoveryEvent = await appPool.query(
+      `SELECT id FROM dispatch_outbox
+       WHERE order_id=$1 AND event_type='ORDER_REDISPATCH'
+         AND payload->>'roundKey' LIKE 'rider-online-%'`,
+      [locationRecoveringOrder]
+    );
+    assert.equal(locationRecoveryEvent.rowCount, 1);
+    assert.equal(
+      (await processDispatch(
+        locationRecoveringOrder,
+        "location-online-" + randomUUID(),
+        1
+      )).result,
+      "OFFERS_CREATED"
+    );
+    const locationRecoveredOffer = (await offers(locationRecoveringOrder))[0];
+    assert.equal(locationRecoveredOffer.rider_id, locationRecoveringRider);
+    assert.deepEqual(
+      (await getPendingRiderOffers(locationRecoveringRider))
+        .map(offer => offer.offer_id),
+      [locationRecoveredOffer.id]
+    );
+    assert.equal(
+      await acceptDispatchOffer(locationRecoveredOffer.id, locationRecoveringRider),
+      "ACCEPTED"
+    );
+    assert.equal(Number((await appPool.query(
+      "SELECT count(*) FROM assignments WHERE order_id=$1 AND status='ACTIVE'",
+      [locationRecoveringOrder]
     )).rows[0].count), 1);
 
     await appPool.query("UPDATE riders SET availability_status='OFFLINE'");

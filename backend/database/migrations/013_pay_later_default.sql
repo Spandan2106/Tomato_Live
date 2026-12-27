@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE orders
+    ALTER COLUMN payment_required SET DEFAULT FALSE;
+
+COMMIT;

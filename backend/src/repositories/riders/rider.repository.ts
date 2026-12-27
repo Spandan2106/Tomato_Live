@@ -14,9 +14,23 @@ export const saveRiderLocation = async (
   input: UpdateRiderLocationInput
 ): Promise<SaveRiderLocationResult> => {
   const client: PoolClient = await pool.connect();
+  let transactionCommitted = false;
 
   try {
     await client.query("BEGIN");
+
+    const riderState = await client.query(
+      `SELECT availability_status
+       FROM riders
+       WHERE id = $1
+       FOR UPDATE`,
+      [riderId]
+    );
+
+    if (riderState.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return "RIDER_NOT_FOUND";
+    }
 
     const updateResult = await client.query(
       `UPDATE riders
@@ -38,16 +52,8 @@ export const saveRiderLocation = async (
     );
 
     if (updateResult.rowCount === 0) {
-      const riderResult = await client.query(
-        "SELECT id FROM riders WHERE id = $1",
-        [riderId]
-      );
-
       await client.query("ROLLBACK");
-
-      return riderResult.rowCount === 0
-        ? "RIDER_NOT_FOUND"
-        : "STALE_LOCATION";
+      return "STALE_LOCATION";
     }
 
     await client.query(
@@ -63,10 +69,22 @@ export const saveRiderLocation = async (
     );
 
     await client.query("COMMIT");
+    transactionCommitted = true;
+
+    if (riderState.rows[0].availability_status === "AVAILABLE") {
+      const dispatchClient = await pool.connect();
+      try {
+        await scheduleOrdersForAvailableRider(dispatchClient, riderId);
+      } finally {
+        dispatchClient.release();
+      }
+    }
 
     return "UPDATED";
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (!transactionCommitted) {
+      await client.query("ROLLBACK");
+    }
     throw error;
   } finally {
     client.release();

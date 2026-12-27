@@ -58,7 +58,7 @@ export function RiderHomePage() {
   const offersQuery = useQuery({
     queryKey: ["rider", "offers"],
     queryFn: () => getRiderOffersApi(),
-    refetchInterval: 20_000
+    refetchInterval: 10_000
   });
 
   const sendCoords = useCallback(

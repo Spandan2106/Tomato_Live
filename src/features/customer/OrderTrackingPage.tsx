@@ -25,6 +25,7 @@ import {
   formatCapacity,
   formatCoord,
   formatDateTimeShort,
+  formatOrderPaymentLabel,
   formatRelativeTime,
   shortenId
 } from "../../utils/format";
@@ -315,6 +316,21 @@ export function OrderTrackingPage() {
 
               {/* ETA + Rider info sidebar */}
               <div className="lg:col-span-4 space-y-6">
+                <Panel>
+                  <PanelHeader title="Payment" />
+                  <div className="space-y-1 p-5">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {formatOrderPaymentLabel(order.paymentRequired, order.paymentStatus)}
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {order.paymentRequired
+                        ? "Online payment status for this order."
+                        : order.paymentStatus === "PAID"
+                          ? "Cash collection was confirmed at delivery."
+                          : "Pay when your order is delivered."}
+                    </p>
+                  </div>
+                </Panel>
                 <Panel className="p-5">
                   <p className="text-xs font-medium text-[var(--text-muted)]">Estimated arrival</p>
                   {etaMinutes !== null ? (

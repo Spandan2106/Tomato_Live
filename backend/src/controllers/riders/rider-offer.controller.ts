@@ -17,7 +17,7 @@ export const getRiderOffersController = async (
 
     const offers = await getRiderPendingOffers(riderId);
 
-    return res.status(200).json({
+    return res.status(200).set("Cache-Control", "no-store").json({
       success: true,
       count: offers.length,
       data: offers

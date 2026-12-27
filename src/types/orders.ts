@@ -6,6 +6,8 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED";
 
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED";
+
 export const ORDER_LIFECYCLE_STEPS: Exclude<OrderStatus, "CANCELLED">[] = [
   "CREATED",
   "READY_FOR_DISPATCH",
@@ -40,7 +42,7 @@ export interface CreateOrderPayload {
 export interface Order {
   id: string;
   status: OrderStatus;
-  paymentStatus: "PENDING" | "PAID" | "FAILED";
+  paymentStatus: PaymentStatus;
   paymentRequired: boolean;
   requiredCapacity: number;
   totalAmount: number | null;

@@ -20,6 +20,7 @@ For a **new, empty database**, apply each migration exactly once in order:
 010_menu_pricing.sql
 011_restaurant_actor_role.sql
 012_payments_and_webhooks.sql
+013_pay_later_default.sql
 ```
 
 From PowerShell in `backend`, with `DATABASE_URL` set to the intended database:
@@ -52,10 +53,15 @@ no payment record as `payment_required = FALSE` (leaving `payment_status =
 'PENDING'` and `paid_at = NULL`), validates `orders_paid_at_check` and
 `orders_paid_before_dispatch_ck`, and adds the
 `orders_payment_required_immutable` trigger so new or active orders cannot
-disable `payment_required` after creation. The order-creation flow explicitly
-sets `payment_required = FALSE` for new pay-later orders; the column default
-remains `TRUE` for other inserts, and pre-existing `CREATED` orders retain
-their payment requirement.
+disable `payment_required` after creation. Migration `013` changes the default
+to `FALSE` for newly inserted orders without changing existing orders. The
+order-creation flow also explicitly sets `payment_required = FALSE` for new
+pay-later orders. Pre-existing `CREATED` orders retain their stored payment
+requirement.
+
+For an existing installation already at migration `012`, apply only
+`013_pay_later_default.sql`, once, after verifying the target database and
+preparing an appropriate backup.
 
 ## Testing safety
 

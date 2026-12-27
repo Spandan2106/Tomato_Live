@@ -141,22 +141,25 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     const createOrder = async customerId => (
       await appPool.query(
         `INSERT INTO orders(
-           customer_id,status,payment_status,paid_at,required_capacity,
+           customer_id,status,payment_status,payment_required,paid_at,required_capacity,
            delivery_latitude,delivery_longitude
          )
-        VALUES ($1,'READY_FOR_DISPATCH','PAID',clock_timestamp(),1,0,0) RETURNING id`,
+        VALUES ($1,'READY_FOR_DISPATCH','PENDING',FALSE,NULL,1,0,0) RETURNING id`,
         [customerId]
       )
     ).rows[0].id;
 
     const token = (userId, role) => generateAccessToken({ userId, role });
-    const request = async (orderId, action, accessToken) => {
+    const request = async (orderId, action, accessToken, body) => {
+      const headers = { Authorization: `Bearer ${accessToken}` };
+      const options = { method: "POST", headers };
+      if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+      }
       const response = await fetch(
         `${baseUrl}/orders/${orderId}/${action}`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}` }
-        }
+        options
       );
       return { status: response.status, body: await response.json() };
     };
@@ -274,12 +277,20 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     );
     assert.equal(prematureCompletion.status, 409);
 
+    const cashConfirmedAtPickup = await request(
+      orderId, "pickup", activeToken, { cashCollected: true }
+    );
+    assert.equal(cashConfirmedAtPickup.status, 400);
+
     const pickup = await request(orderId, "pickup", activeToken);
     assert.equal(pickup.status, 200);
     const cancelAfterPickup = await cancelRequest(orderId, customerToken);
     assert.equal(cancelAfterPickup.status, 409);
     const pickedUpState = await appPool.query(
-      `SELECT orders.status AS order_status, assignments.status AS assignment_status
+      `SELECT orders.status AS order_status,
+              orders.payment_status,
+              orders.paid_at,
+              assignments.status AS assignment_status
        FROM orders
        JOIN assignments ON assignments.order_id = orders.id
        WHERE orders.id = $1`,
@@ -287,12 +298,14 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     );
     assert.deepEqual(pickedUpState.rows[0], {
       order_status: "PICKED_UP",
+      payment_status: "PENDING",
+      paid_at: null,
       assignment_status: "ACTIVE"
     });
 
     const completionAttempts = await Promise.all([
-      request(orderId, "complete", activeToken),
-      request(orderId, "complete", activeToken)
+      request(orderId, "complete", activeToken, { cashCollected: true }),
+      request(orderId, "complete", activeToken, { cashCollected: true })
     ]);
     assert.deepEqual(
       completionAttempts.map(result => result.status).sort(),
@@ -306,6 +319,8 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
 
     const completedState = await appPool.query(
       `SELECT orders.status AS order_status,
+              orders.payment_status,
+              orders.paid_at,
               assignments.status AS assignment_status,
               assignments.ended_at,
               riders.current_load
@@ -316,6 +331,8 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
       [orderId]
     );
     assert.equal(completedState.rows[0].order_status, "DELIVERED");
+    assert.equal(completedState.rows[0].payment_status, "PAID");
+    assert.ok(completedState.rows[0].paid_at);
     assert.equal(completedState.rows[0].assignment_status, "COMPLETED");
     assert.ok(completedState.rows[0].ended_at);
     assert.equal(Number(completedState.rows[0].current_load), 0);
@@ -329,6 +346,40 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
       [activeRiderId]
     );
     assert.equal(Number(loadAfterRepeat.rows[0].current_load), 0);
+
+    const unpaidDeliveryOrderId = await createOrder(customerId);
+    await processDispatch(
+      unpaidDeliveryOrderId, "unpaid-delivery-" + randomUUID(), 1
+    );
+    const unpaidDeliveryOffer = await appPool.query(
+      `SELECT id FROM dispatch_offers
+       WHERE order_id = $1 AND rider_id = $2 AND status = 'PENDING'`,
+      [unpaidDeliveryOrderId, activeRiderId]
+    );
+    assert.equal(unpaidDeliveryOffer.rowCount, 1);
+    const unpaidDeliveryAccepted = await fetch(
+      `${baseUrl}/offers/${unpaidDeliveryOffer.rows[0].id}/accept`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${activeToken}` }
+      }
+    );
+    assert.equal(unpaidDeliveryAccepted.status, 200);
+    assert.equal((await request(
+      unpaidDeliveryOrderId, "pickup", activeToken
+    )).status, 200);
+    assert.equal((await request(
+      unpaidDeliveryOrderId, "complete", activeToken, { cashCollected: false }
+    )).status, 200);
+    const unpaidDeliveryState = await appPool.query(
+      "SELECT status, payment_status, paid_at FROM orders WHERE id = $1",
+      [unpaidDeliveryOrderId]
+    );
+    assert.deepEqual(unpaidDeliveryState.rows[0], {
+      status: "DELIVERED",
+      payment_status: "PENDING",
+      paid_at: null
+    });
 
     const dispatchCancellationOrder = await createOrder(customerId);
     const otherCustomerCancellation = await cancelRequest(

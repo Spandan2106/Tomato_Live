@@ -106,7 +106,7 @@ export const getOrderController = async (
       });
     }
 
-    return res.status(200).json({
+    return res.status(200).set("Cache-Control", "no-store").json({
       success: true,
       ...order,
       data: order

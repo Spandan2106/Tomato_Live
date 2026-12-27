@@ -28,10 +28,12 @@ export function RiderDeliveryPage() {
   const [manualError, setManualError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [cashCollected, setCashCollected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const openAction = (orderId: string, type: "PICKUP" | "COMPLETE") => {
     setActionError(null);
+    setCashCollected(false);
     setPendingAction({ orderId, type });
   };
 
@@ -52,7 +54,7 @@ export function RiderDeliveryPage() {
           dedupeKey: `rider-pickup-${pendingAction.orderId}`
         });
       } else {
-        await completeOrderApi(pendingAction.orderId);
+        await completeOrderApi(pendingAction.orderId, cashCollected);
         markDeliveryStatus(pendingAction.orderId, "DELIVERED");
         notify({
           kind: "success",
@@ -208,13 +210,25 @@ export function RiderDeliveryPage() {
         description={
           pendingAction?.type === "PICKUP"
             ? "This marks the order as PICKED_UP. After pickup, the customer can no longer cancel the order."
-            : "This marks the order as DELIVERED and releases your assigned capacity atomically."
+            : "This marks the order as DELIVERED and releases your assigned capacity atomically. Cash is recorded as paid only when you confirm collection on a Cash on Delivery order."
         }
         confirmLabel={pendingAction?.type === "PICKUP" ? "Mark picked up" : "Complete delivery"}
         loading={submitting}
         onConfirm={() => void handleConfirm()}
         onCancel={() => setPendingAction(null)}
-      />
+      >
+        {pendingAction?.type === "COMPLETE" ? (
+          <label className="mt-4 flex items-start gap-2 text-sm text-[var(--text-secondary)]">
+            <input
+              type="checkbox"
+              checked={cashCollected}
+              onChange={event => setCashCollected(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            />
+            <span>I confirm the customer paid the cash amount due (Cash on Delivery only).</span>
+          </label>
+        ) : null}
+      </ConfirmDialog>
     </AppShell>
   );
 }

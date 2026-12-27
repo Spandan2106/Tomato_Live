@@ -73,6 +73,7 @@ export function createOrderApi(payload: CreateOrderPayload, idempotencyKey: stri
 export function getOrderApi(orderId: string, signal?: AbortSignal) {
   return apiRequest<ApiEnvelope<Order>>(`/api/orders/${encodeURIComponent(orderId)}`, {
     method: "GET",
+    cache: "no-store",
     signal
   });
 }
@@ -121,6 +122,7 @@ export function updateRiderCapacityApi(payload: RiderCapacityPayload) {
 export function getRiderOffersApi(signal?: AbortSignal) {
   return apiRequest<RiderOffersResponse>("/api/riders/offers", {
     method: "GET",
+    cache: "no-store",
     signal
   });
 }
@@ -139,10 +141,13 @@ export function pickupOrderApi(orderId: string) {
   );
 }
 
-export function completeOrderApi(orderId: string) {
+export function completeOrderApi(orderId: string, cashCollected: boolean) {
   return apiRequest<ApiEnvelope<RiderOrderTransitionData>>(
     `/api/riders/orders/${encodeURIComponent(orderId)}/complete`,
-    { method: "POST" }
+    {
+      method: "POST",
+      body: JSON.stringify({ cashCollected })
+    }
   );
 }
 

@@ -136,7 +136,8 @@ returns `409`. Unknown and non-owned orders return the same `404`.
 ### `POST /api/orders/:id/status`
 
 Compatibility route for the assigned authenticated rider. Accepts only
-`{"status":"PICKED_UP"}` or `{"status":"DELIVERED"}` and uses the same
+`{"status":"PICKED_UP"}` or `{"status":"DELIVERED"}`, with optional
+`cashCollected: boolean` on delivery, and uses the same
 transactional assignment lifecycle checks as the dedicated rider pickup and
 completion routes. Delivery must follow pickup; this route cannot assign an
 order or bypass offer acceptance.
@@ -204,6 +205,12 @@ Supported event types: `payment.succeeded` and `payment.failed`.
   Pre-migration orders already beyond `CREATED` are marked
   `payment_required = FALSE` during migration `012` so their lifecycle updates
   continue without fabricating `PAID` records.
+- Cash on Delivery orders remain `PENDING` at pickup. The assigned rider may
+  confirm cash collection with `{"cashCollected":true}` when completing delivery;
+  only a successful delivery transaction then sets `payment_status = 'PAID'`
+  and `paid_at`. Omitting the field or sending `false` leaves payment pending.
+  COD settlement updates the order and does not fabricate an online payment or
+  webhook record.
 - On `payment.failed` for an unpaid `CREATED` order, the server records a
   `FAILED` payment and sets `orders.payment_status = 'FAILED'` while keeping
   `orders.status = 'CREATED'`. A pay-later order already past `CREATED` keeps
@@ -308,8 +315,10 @@ Only the assigned rider can transition an `ASSIGNED` order to `PICKED_UP`.
 
 Only the assigned rider can complete a `PICKED_UP` order. This completes the
 assignment, sets `ended_at`, changes the order to `DELIVERED`, and releases the
-assigned capacity atomically. A duplicate completion returns `409` without a
-second load decrement.
+assigned capacity atomically. Send `{"cashCollected":true}` only when cash was
+actually collected; for a COD order, the same transaction then sets payment to
+`PAID`. Omitted or false confirmation leaves payment pending. A duplicate
+completion returns `409` without a second load decrement or payment update.
 
 Successful pickup/completion responses include the order ID and resulting
 status. For example, completion returns:
@@ -496,8 +505,9 @@ PostgreSQL order and rider records:
 ```
 
 `dailyOrders` includes seven calendar days through the current database date.
-`deliveredOrderValue` and daily `orderValue` sum the stored order totals; they
-are not payment or net-revenue figures.
+`deliveredOrderValue` sums only delivered orders with `payment_status = 'PAID'`.
+Daily `orderValue` remains the gross value of orders placed on each date,
+regardless of status or payment; it is not a net-revenue figure.
 
 ## 8. Status and error codes
 

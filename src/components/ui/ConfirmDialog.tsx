@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { Button } from "./Button";
@@ -11,6 +12,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: "primary" | "danger";
   loading?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   variant = "primary",
   loading = false,
+  children,
   onConfirm,
   onCancel
 }: ConfirmDialogProps) {
@@ -83,6 +86,7 @@ export function ConfirmDialog({
             >
               {description}
             </p>
+            {children}
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="secondary" onClick={onCancel} disabled={loading}>
                 {cancelLabel}

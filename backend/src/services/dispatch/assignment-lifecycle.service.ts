@@ -6,5 +6,6 @@ import {
 export const transitionAssignedOrder = (
   orderId: string,
   riderId: string,
-  nextStatus: RiderOrderTransition
-) => transitionRiderOrder(orderId, riderId, nextStatus);
+  nextStatus: RiderOrderTransition,
+  cashCollected = false
+) => transitionRiderOrder(orderId, riderId, nextStatus, cashCollected);

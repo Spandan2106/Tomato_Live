@@ -58,7 +58,9 @@ export const getAdminAnalytics = async (_req: Request, res: Response) => {
                   COUNT(*) FILTER (WHERE status = 'CANCELLED')::int
                     AS "cancelledOrders",
                   COALESCE(
-                    SUM(total_amount) FILTER (WHERE status = 'DELIVERED'),
+                    SUM(total_amount) FILTER (
+                      WHERE status = 'DELIVERED' AND payment_status = 'PAID'
+                    ),
                     0
                   )::text AS "deliveredOrderValue"
            FROM orders`
