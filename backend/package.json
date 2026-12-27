@@ -7,6 +7,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:all": "node scripts/start-all.cjs",
+    "test:supervisor": "node --test tests/supervisor.unit.cjs",
     "start:publisher": "node dist/workers/outbox-publisher.worker.js",
     "start:dispatch-worker": "node dist/workers/dispatch.worker.js",
     "start:expiration-worker": "node dist/workers/offer-expiration.worker.js",
