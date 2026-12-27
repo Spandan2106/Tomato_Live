@@ -96,7 +96,8 @@ export function AdminRidersPage() {
 export function AdminAnalyticsPage() {
   const analytics = useQuery({
     queryKey: ["admin", "analytics"],
-    queryFn: async ({ signal }) => (await getAdminAnalyticsApi(signal)).data
+    queryFn: async ({ signal }) => (await getAdminAnalyticsApi(signal)).data,
+    refetchInterval: 15_000
   });
   const summary = analytics.data?.summary;
 

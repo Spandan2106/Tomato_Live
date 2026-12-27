@@ -28,7 +28,7 @@ export function RiderDeliveryPage() {
   const [manualError, setManualError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-  const [cashCollected, setCashCollected] = useState(false);
+  const [cashCollected, setCashCollected] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const openAction = (orderId: string, type: "PICKUP" | "COMPLETE") => {
@@ -39,6 +39,10 @@ export function RiderDeliveryPage() {
 
   const handleConfirm = async () => {
     if (!pendingAction) return;
+    if (pendingAction.type === "COMPLETE" && cashCollected === null) {
+      setActionError("Choose whether cash was collected before completing delivery.");
+      return;
+    }
     setSubmitting(true);
     setActionError(null);
 
@@ -54,6 +58,10 @@ export function RiderDeliveryPage() {
           dedupeKey: `rider-pickup-${pendingAction.orderId}`
         });
       } else {
+        if (cashCollected === null) {
+          setActionError("Choose whether cash was collected before completing delivery.");
+          return;
+        }
         await completeOrderApi(pendingAction.orderId, cashCollected);
         markDeliveryStatus(pendingAction.orderId, "DELIVERED");
         notify({
@@ -214,19 +222,38 @@ export function RiderDeliveryPage() {
         }
         confirmLabel={pendingAction?.type === "PICKUP" ? "Mark picked up" : "Complete delivery"}
         loading={submitting}
+        confirmDisabled={pendingAction?.type === "COMPLETE" && cashCollected === null}
         onConfirm={() => void handleConfirm()}
         onCancel={() => setPendingAction(null)}
       >
         {pendingAction?.type === "COMPLETE" ? (
-          <label className="mt-4 flex items-start gap-2 text-sm text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
-              checked={cashCollected}
-              onChange={event => setCashCollected(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
-            <span>I confirm the customer paid the cash amount due (Cash on Delivery only).</span>
-          </label>
+          <fieldset className="mt-4 space-y-2">
+            <legend className="mb-2 text-sm font-medium text-[var(--text-primary)]">
+              Confirm cash collection
+            </legend>
+            <label className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
+              <input
+                type="radio"
+                name="cashCollection"
+                checked={cashCollected === true}
+                disabled={submitting}
+                onChange={() => setCashCollected(true)}
+                className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>Cash was collected from the customer.</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
+              <input
+                type="radio"
+                name="cashCollection"
+                checked={cashCollected === false}
+                disabled={submitting}
+                onChange={() => setCashCollected(false)}
+                className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+              />
+              <span>No cash was collected; leave payment pending.</span>
+            </label>
+          </fieldset>
         ) : null}
       </ConfirmDialog>
     </AppShell>

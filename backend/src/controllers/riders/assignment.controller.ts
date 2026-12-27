@@ -31,11 +31,12 @@ const transitionOrder = async (
     const cashCollected = req.body?.cashCollected;
     if (
       (cashCollected !== undefined && typeof cashCollected !== "boolean") ||
+      (nextStatus === "DELIVERED" && cashCollected === undefined) ||
       (nextStatus !== "DELIVERED" && cashCollected === true)
     ) {
       return res.status(400).json({
         success: false,
-        message: "Cash collection can only be confirmed as a boolean on delivery"
+        message: "Delivery requires an explicit boolean cash-collection confirmation"
       });
     }
 

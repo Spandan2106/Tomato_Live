@@ -268,12 +268,12 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     assert.equal(customerCompletion.status, 403);
 
     const otherRiderCompletion = await request(
-      orderId, "complete", otherRiderToken
+      orderId, "complete", otherRiderToken, { cashCollected: false }
     );
     assert.equal(otherRiderCompletion.status, 404);
 
     const prematureCompletion = await request(
-      orderId, "complete", activeToken
+      orderId, "complete", activeToken, { cashCollected: false }
     );
     assert.equal(prematureCompletion.status, 409);
 
@@ -302,6 +302,11 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
       paid_at: null,
       assignment_status: "ACTIVE"
     });
+
+    const completionWithoutCashDecision = await request(
+      orderId, "complete", activeToken
+    );
+    assert.equal(completionWithoutCashDecision.status, 400);
 
     const completionAttempts = await Promise.all([
       request(orderId, "complete", activeToken, { cashCollected: true }),
@@ -337,8 +342,14 @@ test("assignment lifecycle and active rider eligibility in an isolated schema", 
     assert.ok(completedState.rows[0].ended_at);
     assert.equal(Number(completedState.rows[0].current_load), 0);
 
+    const customerOrderResponse = await fetch(`${orderBaseUrl}/${orderId}`, {
+      headers: { Authorization: `Bearer ${customerToken}` }
+    });
+    assert.equal(customerOrderResponse.status, 200);
+    assert.equal((await customerOrderResponse.json()).data.paymentStatus, "PAID");
+
     const repeatedCompletion = await request(
-      orderId, "complete", activeToken
+      orderId, "complete", activeToken, { cashCollected: false }
     );
     assert.equal(repeatedCompletion.status, 409);
     const loadAfterRepeat = await appPool.query(

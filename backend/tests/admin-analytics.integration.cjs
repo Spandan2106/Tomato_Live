@@ -95,13 +95,14 @@ test("admin analytics returns database metrics and rejects non-admin access", {
     );
     await appPool.query(
       `INSERT INTO orders(
-         customer_id, status, payment_status, paid_at, required_capacity, total_amount,
+         customer_id, status, payment_status, payment_required, paid_at,
+         required_capacity, total_amount,
          delivery_latitude, delivery_longitude
        )
        VALUES
-         ($1, 'DELIVERED', 'PAID', clock_timestamp(), 1, 120.50, 0, 0),
-         ($1, 'CREATED', 'PENDING', NULL, 1, 45.00, 0, 0),
-         ($1, 'DELIVERED', 'PENDING', NULL, 1, 80.00, 0, 0)`,
+         ($1, 'DELIVERED', 'PAID', FALSE, clock_timestamp(), 1, 120.50, 0, 0),
+         ($1, 'CREATED', 'PENDING', FALSE, NULL, 1, 45.00, 0, 0),
+         ($1, 'DELIVERED', 'PENDING', FALSE, NULL, 1, 80.00, 0, 0)`,
       [customerId]
     );
 
