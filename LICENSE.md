@@ -1,3 +1,30 @@
+<div align="center">
+
+# 📜 MIT License
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+[![Copyright](https://img.shields.io/badge/Copyright-2026_Spandan2106-blue?style=for-the-badge)](https://github.com/Spandan2106)
+[![Open Source](https://img.shields.io/badge/Open_Source-Permissive-22C55E?style=for-the-badge)](#)
+
+**🍅 Tomato Live — Open Source Software License**
+
+</div>
+
+---
+
+### 📋 Quick Summary *(Not Legal Advice)*
+
+| ✅ Permitted | ⚠️ Conditions | ❌ Limitations |
+| :--- | :--- | :--- |
+| ✔️ Commercial use | 📄 Include original copyright | 🚫 No liability |
+| ✔️ Modification & distribution | 📄 Include MIT license notice | 🚫 No warranty |
+| ✔️ Private use | | |
+
+---
+
+### ⚖️ Full Legal Text
+
+```text
 MIT License
 
 Copyright (c) 2026 Spandan2106
